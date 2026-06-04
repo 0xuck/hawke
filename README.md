@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hawke
 
-## Getting Started
+Landing page quality analysis. Paste a URL, get a UI/UX + content quality report.
 
-First, run the development server:
+Hawke scrapes a landing page with Firecrawl, extracts technical metrics with Cheerio,
+then runs a 3-prompt Claude pipeline (calibration → content + UI/UX in parallel) and
+streams a live report to the browser over Server-Sent Events.
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+cp .env.example .env.local
+# Fill in ANTHROPIC_API_KEY and FIRECRAWL_API_KEY
+pnpm install
 pnpm dev
-# or
-bun dev
+# open http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Manual pipeline validation
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Each step is independently runnable. The standalone scripts don't go through Next.js,
+so load the env file explicitly:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+node --env-file=.env.local --import tsx scripts/scrape.ts <url>       # writes data/jobs/<id>/01-scrape/
+node --env-file=.env.local --import tsx scripts/parse.ts <job_id>     # writes 02-parse/metrics.json
+node --env-file=.env.local --import tsx scripts/identity.ts <job_id>  # writes 03-prompts/1-identity/
+node --env-file=.env.local --import tsx scripts/analyze.ts <job_id>   # runs full pipeline + writes report.json
+```
 
-## Learn More
+Every analysis persists its artifacts under `data/jobs/<job_id>/` for debugging.
 
-To learn more about Next.js, take a look at the following resources:
+## Tests
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm test            # vitest (unit tests for pure logic)
+pnpm exec tsc --noEmit
+pnpm lint
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project structure
 
-## Deploy on Vercel
+See `docs/superpowers/specs/2026-06-04-hawke-core-pipeline-design.md` for the
+detailed design. The implementation plan lives at
+`docs/superpowers/plans/2026-06-04-hawke-core-pipeline.md`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `lib/pipeline/` — scrape, parse, metrics extractors, Claude calls, orchestrator
+- `lib/schemas/` — Zod schemas for metrics and the final report
+- `lib/prompts/` — system prompts for the three Claude passes
+- `lib/storage/` — filesystem job store
+- `app/api/analyze/` — POST SSE endpoint
+- `components/report/` — report view UI
