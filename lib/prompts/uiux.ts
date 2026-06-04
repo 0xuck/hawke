@@ -20,6 +20,10 @@ Your task:
 2. For each section visible in the screenshot, return UI/UX score 1-10 with
    reasoning + recs. Use the calibration's expected_sections as your
    vocabulary; reuse those names to allow merging with the content analysis.
+   Also return "region": the section's vertical extent in the full-page
+   screenshot as { "top": <0-1>, "bottom": <0-1> }, fractions of the total
+   image height (0 = very top, 1 = very bottom, top < bottom). If you cannot
+   localize a section, set "region": null.
 
 3. Surface 3-7 visual findings tagged: critical | important | improvement.
 
