@@ -1,0 +1,103 @@
+import { JobStore } from '@/lib/storage/job-store';
+import { scrape, type ScrapedPage } from './scrape';
+import { parsePage } from './parse';
+import { runIdentity, runContent, runUIUX } from './analyze';
+import { buildReport } from './report';
+import { validateAndNormalizeUrl } from './url';
+import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
+import type { SseEvent } from '@/lib/sse';
+import type { TechnicalMetrics } from '@/lib/schemas/metrics';
+
+const PIPELINE_TIMEOUT_MS = 120_000;
+
+export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
+  let url: string;
+  try {
+    url = validateAndNormalizeUrl(rawUrl);
+  } catch (e) {
+    const err = e as PipelineError;
+    yield { event: 'error', data: { step: undefined, code: err.code, message: err.userMessage, retryable: false } };
+    return;
+  }
+
+  const store = await JobStore.init(url);
+  yield { event: 'job_started', data: { jobId: store.jobId, url } };
+
+  const aborter = new AbortController();
+  const timeoutId = setTimeout(() => aborter.abort(), PIPELINE_TIMEOUT_MS);
+
+  let scraped: ScrapedPage | undefined;
+  let strippedHtml = '';
+  let metrics: TechnicalMetrics;
+
+  try {
+    // 1. Scrape
+    yield { event: 'step', data: { step: 'scrape' satisfies StepName, status: 'started' } };
+    let t = Date.now();
+    scraped = await scrape(url, aborter.signal);
+    const parsed = parsePage(scraped.rawHtml);
+    strippedHtml = parsed.strippedHtml;
+    metrics = parsed.metrics;
+    await store.writeScrape(scraped, strippedHtml);
+    yield {
+      event: 'step',
+      data: {
+        step: 'scrape',
+        status: 'done',
+        durationMs: Date.now() - t,
+        preview: { screenshotUrl: scraped.screenshotUrl, metadataTitle: scraped.metadata.title },
+      },
+    };
+
+    // 2. Parse (synchronous post-scrape; emit step events anyway for UI)
+    yield { event: 'step', data: { step: 'parse', status: 'started' } };
+    t = Date.now();
+    await store.writeMetrics(metrics);
+    yield { event: 'step', data: { step: 'parse', status: 'done', durationMs: Date.now() - t } };
+
+    // 3. Identity (Prompt 1)
+    yield { event: 'step', data: { step: 'identity', status: 'started' } };
+    t = Date.now();
+    const calibration = await runIdentity(scraped, metrics, strippedHtml, store, aborter.signal);
+    yield { event: 'step', data: { step: 'identity', status: 'done', durationMs: Date.now() - t, result: calibration } };
+
+    // 4. Content + UI/UX in parallel
+    yield { event: 'step', data: { step: 'content', status: 'started' } };
+    yield { event: 'step', data: { step: 'uiux', status: 'started' } };
+    const contentStart = Date.now();
+    const uiuxStart = Date.now();
+    const results = await Promise.allSettled([
+      runContent(scraped, metrics, calibration, strippedHtml, store, aborter.signal),
+      runUIUX(scraped, calibration, store, aborter.signal),
+    ]);
+    if (results[0].status === 'rejected') throw results[0].reason;
+    if (results[1].status === 'rejected') throw results[1].reason;
+    const content = results[0].value;
+    const uiux = results[1].value;
+    yield { event: 'step', data: { step: 'content', status: 'done', durationMs: Date.now() - contentStart, result: content } };
+    yield { event: 'step', data: { step: 'uiux', status: 'done', durationMs: Date.now() - uiuxStart, result: uiux } };
+
+    // 5. Build report
+    const report = buildReport({
+      jobId: store.jobId,
+      url,
+      screenshotUrl: scraped.screenshotUrl,
+      metadata: { title: scraped.metadata.title, description: scraped.metadata.description },
+      calibration,
+      technical_metrics: metrics,
+      content,
+      uiux,
+    });
+    await store.writeReport(report);
+    await store.finalize('success');
+    yield { event: 'complete', data: { report } };
+  } catch (e) {
+    const err = e instanceof PipelineError ? e
+      : new PipelineError(ErrorCode.UNKNOWN, USER_MESSAGES[ErrorCode.UNKNOWN], undefined, false, e);
+    console.error(`[${store.jobId}] Pipeline failed:`, err.code, err.cause);
+    await store.finalize('error', err);
+    yield { event: 'error', data: { step: err.step, code: err.code, message: err.userMessage, retryable: err.retryable } };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
