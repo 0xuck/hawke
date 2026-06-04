@@ -1,11 +1,17 @@
 import { generateObject } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import type { z } from 'zod';
-import { Calibration, type CalibrationT } from '@/lib/schemas/report';
+import {
+  Calibration, type CalibrationT,
+  ContentAnalysis, type ContentAnalysisT,
+  UIUXAnalysis, type UIUXAnalysisT,
+} from '@/lib/schemas/report';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
 import type { ScrapedPage } from './scrape';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
 import { IDENTITY_SYSTEM, buildIdentityUserText, excerptHtml } from '@/lib/prompts/identity';
+import { CONTENT_SYSTEM, buildContentUserText } from '@/lib/prompts/content';
+import { UIUX_SYSTEM, buildUIUXUserText } from '@/lib/prompts/uiux';
 import { JobStore } from '@/lib/storage/job-store';
 
 const MODEL = anthropic('claude-opus-4-8');
@@ -36,6 +42,54 @@ export async function runIdentity(
   await store.writePrompt(
     'identity',
     { system: IDENTITY_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
+    response,
+  );
+  return response;
+}
+
+export async function runContent(
+  scraped: ScrapedPage,
+  metrics: TechnicalMetrics,
+  calibration: CalibrationT,
+  strippedHtml: string,
+  store: JobStore,
+  signal?: AbortSignal,
+): Promise<ContentAnalysisT> {
+  const userText = buildContentUserText({ calibration, metrics, strippedHtml });
+  const response = await callClaude({
+    system: CONTENT_SYSTEM,
+    userText,
+    screenshot: scraped.screenshot,
+    schema: ContentAnalysis,
+    step: 'content',
+    signal,
+  });
+  await store.writePrompt(
+    'content',
+    { system: CONTENT_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
+    response,
+  );
+  return response;
+}
+
+export async function runUIUX(
+  scraped: ScrapedPage,
+  calibration: CalibrationT,
+  store: JobStore,
+  signal?: AbortSignal,
+): Promise<UIUXAnalysisT> {
+  const userText = buildUIUXUserText(calibration);
+  const response = await callClaude({
+    system: UIUX_SYSTEM,
+    userText,
+    screenshot: scraped.screenshot,
+    schema: UIUXAnalysis,
+    step: 'uiux',
+    signal,
+  });
+  await store.writePrompt(
+    'uiux',
+    { system: UIUX_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
     response,
   );
   return response;
