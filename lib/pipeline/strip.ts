@@ -8,8 +8,7 @@ export function strip(rawHtml: string): string {
 
   $('*').each((_, el) => {
     if (el.type !== 'tag') return;
-    const node = el as cheerio.Element;
-    const attribs = node.attribs ?? {};
+    const attribs = (el as { attribs?: Record<string, string> }).attribs ?? {};
     for (const key of Object.keys(attribs)) {
       if (EVENT_HANDLER_ATTRS.includes(key)) {
         delete attribs[key];
