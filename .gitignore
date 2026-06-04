@@ -1,0 +1,10 @@
+# Env
+.env.local
+.env*.local
+
+# Job artifacts (debug data, regenerated per analysis)
+data/jobs/*
+!data/jobs/.gitkeep
+
+# OS
+.DS_Store
