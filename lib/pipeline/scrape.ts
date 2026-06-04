@@ -2,6 +2,7 @@ import Firecrawl from '@mendable/firecrawl-js';
 import { env } from '@/lib/env';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
+import { readPngDimensions } from './png';
 
 const SCRAPE_TIMEOUT_MS = 30_000;
 
@@ -15,6 +16,8 @@ interface ScrapeMeta {
 export interface ScrapedPage {
   screenshot: Buffer;
   screenshotUrl: string;
+  screenshotWidth: number;
+  screenshotHeight: number;
   rawHtml: string;
   metadata: {
     title: string;
@@ -48,7 +51,7 @@ async function firecrawlScrape(
 ): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number }> {
   try {
     const doc = await client().scrape(url, {
-      formats: ['html', 'screenshot'],
+      formats: ['html', { type: 'screenshot', fullPage: true }],
       waitFor: waitForMs,
       timeout: SCRAPE_TIMEOUT_MS,
     });
@@ -99,9 +102,12 @@ async function postProcess(
     throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
   }
   const screenshot = await fetchScreenshot(result.screenshotUrl);
+  const { width, height } = readPngDimensions(screenshot);
   return {
     screenshot,
     screenshotUrl: result.screenshotUrl,
+    screenshotWidth: width,
+    screenshotHeight: height,
     rawHtml: result.html,
     metadata: {
       title: result.metadata?.title ?? '',
