@@ -6,6 +6,7 @@ import { streamAnalyze } from '@/lib/client/analyze-client';
 import { UrlInputForm } from '@/components/url-input';
 import { PipelineProgress } from '@/components/pipeline-progress';
 import { ScreenshotPreview } from '@/components/screenshot-preview';
+import { ReportView } from '@/components/report/report-view';
 
 const INITIAL: AnalysisState = { status: 'idle' };
 
@@ -47,11 +48,8 @@ export default function HomePage() {
       )}
 
       {state.status === 'complete' && (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-neutral-500">Report ready for {state.report.url}</p>
-          <pre className="overflow-auto rounded bg-neutral-900 p-4 text-xs text-neutral-100">
-            {JSON.stringify(state.report, null, 2)}
-          </pre>
+        <div className="flex flex-col gap-6">
+          <ReportView report={state.report} />
           <button
             onClick={() => dispatch({ type: 'reset' })}
             className="self-start rounded border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50"
