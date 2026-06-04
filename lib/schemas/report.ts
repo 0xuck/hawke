@@ -1,0 +1,95 @@
+import { z } from 'zod';
+import { TechnicalMetricsSchema } from './metrics';
+
+export const ScoredItem = z.object({
+  score: z.number().int().min(1).max(10),
+  reasoning: z.string(),
+  recommendations: z.array(z.string()),
+});
+
+export const Finding = z.object({
+  priority: z.enum(['critical', 'important', 'improvement']),
+  text: z.string(),
+});
+
+export const Calibration = z.object({
+  site_type: z.string(),
+  target_audience: z.string(),
+  conversion_goal: z.string(),
+  expected_patterns: z.array(z.string()),
+  expected_sections: z.array(z.string()),
+  confidence_score: z.number().min(0).max(1),
+});
+
+export const ContentSection = z.object({
+  name: z.string(),
+  role: z.string(),
+  content: ScoredItem,
+  positives: z.array(z.string()),
+  negatives: z.array(z.string()),
+  suggestions: z.array(z.string()),
+});
+
+export const ContentAnalysis = z.object({
+  overall_content_score: z.number().int().min(1).max(10),
+  funnel_logic: ScoredItem,
+  message_hierarchy: ScoredItem,
+  content_completeness: ScoredItem,
+  sections: z.array(ContentSection),
+  findings: z.array(Finding),
+});
+
+export const UIUXSectionScore = z.object({
+  name: z.string(),
+  uiux: ScoredItem,
+});
+
+export const UIUXAnalysis = z.object({
+  overall_uiux_score: z.number().int().min(1).max(10),
+  visual_hierarchy: ScoredItem,
+  cta_clarity: ScoredItem,
+  whitespace: ScoredItem,
+  visual_consistency: ScoredItem,
+  navigation: ScoredItem,
+  sections: z.array(UIUXSectionScore),
+  findings: z.array(Finding),
+});
+
+export const MergedSection = z.object({
+  name: z.string(),
+  role: z.string(),
+  content: ScoredItem,
+  uiux: ScoredItem.nullable(),
+  positives: z.array(z.string()),
+  negatives: z.array(z.string()),
+  suggestions: z.array(z.string()),
+});
+
+export const Report = z.object({
+  jobId: z.string(),
+  url: z.string().url(),
+  screenshotUrl: z.string(),
+  metadata: z.object({
+    title: z.string(),
+    description: z.string().nullable(),
+  }),
+  calibration: Calibration,
+  technical_metrics: TechnicalMetricsSchema,
+  overall: z.object({
+    general_score: z.number().int().min(1).max(10),
+    content_score: z.number().int().min(1).max(10),
+    uiux_score: z.number().int().min(1).max(10),
+    top_findings: z.array(Finding),
+  }),
+  sections: z.array(MergedSection),
+  disclaimer: z.string(),
+});
+
+export type CalibrationT = z.infer<typeof Calibration>;
+export type ContentAnalysisT = z.infer<typeof ContentAnalysis>;
+export type ContentSectionT = z.infer<typeof ContentSection>;
+export type UIUXAnalysisT = z.infer<typeof UIUXAnalysis>;
+export type UIUXSectionScoreT = z.infer<typeof UIUXSectionScore>;
+export type MergedSectionT = z.infer<typeof MergedSection>;
+export type FindingT = z.infer<typeof Finding>;
+export type ReportT = z.infer<typeof Report>;
