@@ -1,0 +1,105 @@
+import Firecrawl from '@mendable/firecrawl-js';
+import { env } from '@/lib/env';
+import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
+import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
+
+const SCRAPE_TIMEOUT_MS = 30_000;
+
+export interface ScrapedPage {
+  screenshot: Buffer;
+  screenshotUrl: string;
+  rawHtml: string;
+  metadata: {
+    title: string;
+    description: string | null;
+    ogDescription: string | null;
+    sourceUrl: string;
+  };
+}
+
+let _client: Firecrawl | null = null;
+function client(): Firecrawl {
+  if (!_client) _client = new Firecrawl({ apiKey: env.FIRECRAWL_API_KEY });
+  return _client;
+}
+
+async function fetchScreenshot(url: string): Promise<Buffer> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch screenshot: ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+export async function scrape(url: string, signal?: AbortSignal): Promise<ScrapedPage> {
+  const initial = await firecrawlScrape(url, 2000, signal);
+  return await postProcess(url, initial, /* allowRetry */ true, signal);
+}
+
+async function firecrawlScrape(
+  url: string,
+  waitForMs: number,
+  signal?: AbortSignal,
+): Promise<{ html: string; screenshotUrl: string; metadata: any; statusCode: number }> {
+  try {
+    const doc = await client().scrape(url, {
+      formats: ['html', 'screenshot'],
+      waitFor: waitForMs,
+      timeout: SCRAPE_TIMEOUT_MS,
+    });
+    if (signal?.aborted) throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
+    return {
+      html: doc.html ?? '',
+      screenshotUrl: doc.screenshot ?? '',
+      metadata: doc.metadata ?? {},
+      statusCode: doc.metadata?.statusCode ?? 200,
+    };
+  } catch (e) {
+    if (e instanceof PipelineError) throw e;
+    const msg = String((e as any)?.message ?? e);
+    if (msg.includes('AbortError') || msg.includes('aborted')) {
+      throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
+    }
+    if (msg.includes('ENOTFOUND') || msg.includes('ECONNREFUSED') || msg.includes('DNS')) {
+      throw new PipelineError(ErrorCode.UNREACHABLE_URL, USER_MESSAGES[ErrorCode.UNREACHABLE_URL], 'scrape', false, e);
+    }
+    if (msg.includes('timeout') || msg.includes('TIMEOUT')) {
+      throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
+    }
+    throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
+  }
+}
+
+async function postProcess(
+  url: string,
+  result: { html: string; screenshotUrl: string; metadata: any; statusCode: number },
+  allowRetry: boolean,
+  signal?: AbortSignal,
+): Promise<ScrapedPage> {
+  if (isBotProtected({ statusCode: result.statusCode, html: result.html })) {
+    throw new PipelineError(ErrorCode.BOT_PROTECTION, USER_MESSAGES[ErrorCode.BOT_PROTECTION], 'scrape', false);
+  }
+  if (isLoginWall(result.html, { title: result.metadata?.title })) {
+    throw new PipelineError(ErrorCode.LOGIN_WALL, USER_MESSAGES[ErrorCode.LOGIN_WALL], 'scrape', false);
+  }
+  if (result.html.length < MIN_HTML_LENGTH) {
+    if (!allowRetry) {
+      throw new PipelineError(ErrorCode.CONTENT_TOO_SPARSE, USER_MESSAGES[ErrorCode.CONTENT_TOO_SPARSE], 'scrape', false);
+    }
+    const retried = await firecrawlScrape(url, 6000, signal);
+    return await postProcess(url, retried, /* allowRetry */ false, signal);
+  }
+  if (!result.screenshotUrl) {
+    throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
+  }
+  const screenshot = await fetchScreenshot(result.screenshotUrl);
+  return {
+    screenshot,
+    screenshotUrl: result.screenshotUrl,
+    rawHtml: result.html,
+    metadata: {
+      title: result.metadata?.title ?? '',
+      description: result.metadata?.description ?? null,
+      ogDescription: result.metadata?.ogDescription ?? null,
+      sourceUrl: url,
+    },
+  };
+}

@@ -3,12 +3,12 @@ import { parseEnv } from './env';
 
 describe('parseEnv', () => {
   it('throws when ANTHROPIC_API_KEY is missing', () => {
-    expect(() => parseEnv({ FIRECRAWL_API_KEY: 'fc-test' } as NodeJS.ProcessEnv))
+    expect(() => parseEnv({ FIRECRAWL_API_KEY: 'fc-test' } as unknown as NodeJS.ProcessEnv))
       .toThrow(/ANTHROPIC_API_KEY/);
   });
 
   it('throws when FIRECRAWL_API_KEY is missing', () => {
-    expect(() => parseEnv({ ANTHROPIC_API_KEY: 'sk-ant-test' } as NodeJS.ProcessEnv))
+    expect(() => parseEnv({ ANTHROPIC_API_KEY: 'sk-ant-test' } as unknown as NodeJS.ProcessEnv))
       .toThrow(/FIRECRAWL_API_KEY/);
   });
 
@@ -16,7 +16,7 @@ describe('parseEnv', () => {
     const out = parseEnv({
       ANTHROPIC_API_KEY: 'sk-ant-test',
       FIRECRAWL_API_KEY: 'fc-test',
-    } as NodeJS.ProcessEnv);
+    } as unknown as NodeJS.ProcessEnv);
     expect(out.ANTHROPIC_API_KEY).toBe('sk-ant-test');
     expect(out.FIRECRAWL_API_KEY).toBe('fc-test');
   });
