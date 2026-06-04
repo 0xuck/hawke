@@ -123,18 +123,19 @@ export async function callClaude<T>(args: ClaudeCallArgs<T>): Promise<T> {
       abortSignal: args.signal,
     });
     return object;
-  } catch (e: any) {
+  } catch (e) {
     const code = mapClaudeError(e);
     throw new PipelineError(code, USER_MESSAGES[code], args.step, isRetryable(code), e);
   }
 }
 
-function mapClaudeError(e: any): ErrorCode {
-  if (e?.name === 'AbortError' || String(e).includes('aborted')) return ErrorCode.PIPELINE_TIMEOUT;
-  const status = e?.statusCode ?? e?.status;
+function mapClaudeError(e: unknown): ErrorCode {
+  const err = e as { name?: string; statusCode?: number; status?: number };
+  if (err?.name === 'AbortError' || String(e).includes('aborted')) return ErrorCode.PIPELINE_TIMEOUT;
+  const status = err?.statusCode ?? err?.status;
   if (status === 429) return ErrorCode.CLAUDE_RATE_LIMIT;
   if (typeof status === 'number' && status >= 500) return ErrorCode.CLAUDE_API_ERROR;
-  if (e?.name === 'AI_NoObjectGeneratedError') return ErrorCode.CLAUDE_SCHEMA_INVALID;
+  if (err?.name === 'AI_NoObjectGeneratedError') return ErrorCode.CLAUDE_SCHEMA_INVALID;
   return ErrorCode.CLAUDE_API_ERROR;
 }
 

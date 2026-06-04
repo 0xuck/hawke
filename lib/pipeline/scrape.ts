@@ -5,6 +5,13 @@ import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 
 const SCRAPE_TIMEOUT_MS = 30_000;
 
+interface ScrapeMeta {
+  title?: string | null;
+  description?: string | null;
+  ogDescription?: string | null;
+  statusCode?: number;
+}
+
 export interface ScrapedPage {
   screenshot: Buffer;
   screenshotUrl: string;
@@ -38,7 +45,7 @@ async function firecrawlScrape(
   url: string,
   waitForMs: number,
   signal?: AbortSignal,
-): Promise<{ html: string; screenshotUrl: string; metadata: any; statusCode: number }> {
+): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number }> {
   try {
     const doc = await client().scrape(url, {
       formats: ['html', 'screenshot'],
@@ -46,15 +53,16 @@ async function firecrawlScrape(
       timeout: SCRAPE_TIMEOUT_MS,
     });
     if (signal?.aborted) throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
+    const meta = (doc.metadata ?? {}) as ScrapeMeta;
     return {
       html: doc.html ?? '',
       screenshotUrl: doc.screenshot ?? '',
-      metadata: doc.metadata ?? {},
-      statusCode: doc.metadata?.statusCode ?? 200,
+      metadata: meta,
+      statusCode: meta.statusCode ?? 200,
     };
   } catch (e) {
     if (e instanceof PipelineError) throw e;
-    const msg = String((e as any)?.message ?? e);
+    const msg = String((e as { message?: string })?.message ?? e);
     if (msg.includes('AbortError') || msg.includes('aborted')) {
       throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
     }
@@ -70,7 +78,7 @@ async function firecrawlScrape(
 
 async function postProcess(
   url: string,
-  result: { html: string; screenshotUrl: string; metadata: any; statusCode: number },
+  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number },
   allowRetry: boolean,
   signal?: AbortSignal,
 ): Promise<ScrapedPage> {

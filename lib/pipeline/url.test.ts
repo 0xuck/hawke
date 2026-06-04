@@ -17,8 +17,8 @@ describe('validateAndNormalizeUrl', () => {
 
   it('rejects ftp://', () => {
     expect(() => validateAndNormalizeUrl('ftp://example.com')).toThrow(PipelineError);
-    try { validateAndNormalizeUrl('ftp://example.com'); } catch (e: any) {
-      expect(e.code).toBe(ErrorCode.INVALID_URL);
+    try { validateAndNormalizeUrl('ftp://example.com'); } catch (e) {
+      expect((e as { code: ErrorCode }).code).toBe(ErrorCode.INVALID_URL);
     }
   });
 

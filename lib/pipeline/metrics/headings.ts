@@ -10,7 +10,7 @@ export interface HeadingHierarchy {
 export function extractHeadings($: CheerioAPI): HeadingHierarchy {
   const outline: { level: number; text: string }[] = [];
   $('h1, h2, h3, h4, h5, h6').each((_, el) => {
-    const tag = (el as any).tagName as string;
+    const tag = (el as { tagName: string }).tagName;
     const level = Number(tag[1]);
     const text = $(el).text().trim().slice(0, 100);
     outline.push({ level, text });

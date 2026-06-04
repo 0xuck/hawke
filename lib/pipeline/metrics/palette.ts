@@ -21,7 +21,8 @@ export function extractPalette($: CheerioAPI): PaletteReport {
   $('[style]').each((_, el) => collect($(el).attr('style') ?? ''));
   $('style').each((_, el) => collect($(el).html() ?? ''));
 
-  const labs: { src: string; lab: any }[] = [];
+  type Lab = NonNullable<ReturnType<typeof toLab>>;
+  const labs: { src: string; lab: Lab }[] = [];
   for (const ref of refs) {
     const parsed = parseCuloriColor(ref);
     if (!parsed) continue;
@@ -30,7 +31,7 @@ export function extractPalette($: CheerioAPI): PaletteReport {
     labs.push({ src: ref, lab });
   }
 
-  const clusters: { rep: string; lab: any }[] = [];
+  const clusters: { rep: string; lab: Lab }[] = [];
   for (const { src, lab } of labs) {
     const match = clusters.find((c) => dE(c.lab, lab) < CLUSTER_THRESHOLD);
     if (!match) clusters.push({ rep: src, lab });
