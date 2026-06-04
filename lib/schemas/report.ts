@@ -81,6 +81,16 @@ export const Report = z.object({
     uiux_score: z.number().int().min(1).max(10),
     top_findings: z.array(Finding),
   }),
+  dimensions: z.object({
+    funnel_logic: ScoredItem,
+    message_hierarchy: ScoredItem,
+    content_completeness: ScoredItem,
+    visual_hierarchy: ScoredItem,
+    cta_clarity: ScoredItem,
+    whitespace: ScoredItem,
+    visual_consistency: ScoredItem,
+    navigation: ScoredItem,
+  }),
   sections: z.array(MergedSection),
   disclaimer: z.string(),
 });

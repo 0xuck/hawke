@@ -95,5 +95,6 @@ describe('buildReport', () => {
     expect(report.disclaimer).toMatch(/static capture/i);
     expect(report.sections.length).toBe(2);
     expect(report.overall.general_score).toBe(8);
+    expect(report.dimensions.cta_clarity.score).toBe(6);
   });
 });

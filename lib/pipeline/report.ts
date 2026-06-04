@@ -52,6 +52,16 @@ export function buildReport(input: BuildReportInput): ReportT {
     calibration: input.calibration,
     technical_metrics: input.technical_metrics,
     overall: deriveOverall(input.content, input.uiux),
+    dimensions: {
+      funnel_logic: input.content.funnel_logic,
+      message_hierarchy: input.content.message_hierarchy,
+      content_completeness: input.content.content_completeness,
+      visual_hierarchy: input.uiux.visual_hierarchy,
+      cta_clarity: input.uiux.cta_clarity,
+      whitespace: input.uiux.whitespace,
+      visual_consistency: input.uiux.visual_consistency,
+      navigation: input.uiux.navigation,
+    },
     sections: mergeSections(input.content.sections, input.uiux.sections),
     disclaimer: DISCLAIMER,
   };
