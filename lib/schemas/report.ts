@@ -39,9 +39,15 @@ export const ContentAnalysis = z.object({
   findings: z.array(Finding),
 });
 
+export const Region = z.object({
+  top: z.number().min(0).max(1),
+  bottom: z.number().min(0).max(1),
+});
+
 export const UIUXSectionScore = z.object({
   name: z.string(),
   uiux: ScoredItem,
+  region: Region.nullish(),
 });
 
 export const UIUXAnalysis = z.object({
@@ -60,6 +66,7 @@ export const MergedSection = z.object({
   role: z.string(),
   content: ScoredItem,
   uiux: ScoredItem.nullable(),
+  region: Region.nullable(),
   positives: z.array(z.string()),
   negatives: z.array(z.string()),
   suggestions: z.array(z.string()),
@@ -69,6 +76,8 @@ export const Report = z.object({
   jobId: z.string(),
   url: z.string().url(),
   screenshotUrl: z.string(),
+  screenshotWidth: z.number(),
+  screenshotHeight: z.number(),
   metadata: z.object({
     title: z.string(),
     description: z.string().nullable(),
@@ -95,6 +104,7 @@ export const Report = z.object({
   disclaimer: z.string(),
 });
 
+export type RegionT = z.infer<typeof Region>;
 export type CalibrationT = z.infer<typeof Calibration>;
 export type ContentAnalysisT = z.infer<typeof ContentAnalysis>;
 export type ContentSectionT = z.infer<typeof ContentSection>;
