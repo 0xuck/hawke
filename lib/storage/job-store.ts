@@ -1,0 +1,113 @@
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { PipelineError, type StepName } from '@/lib/errors';
+
+type FinalStatus = 'success' | 'error';
+
+interface MetaJson {
+  url: string;
+  jobId: string;
+  startedAt: string;
+  finishedAt?: string;
+  status: 'running' | FinalStatus;
+  error?: { code: string; step?: StepName; message: string; cause?: string };
+}
+
+const ROOT = path.join(process.cwd(), 'data', 'jobs');
+
+export class JobStore {
+  private constructor(
+    public readonly jobId: string,
+    public readonly rootDir: string,
+    public readonly url: string,
+  ) {}
+
+  static async init(url: string): Promise<JobStore> {
+    const slug = slugifyUrl(url);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const jobId = `${stamp}_${slug}`;
+    const rootDir = path.join(ROOT, jobId);
+    await fs.mkdir(rootDir, { recursive: true });
+    await fs.mkdir(path.join(rootDir, '01-scrape'), { recursive: true });
+    await fs.mkdir(path.join(rootDir, '02-parse'), { recursive: true });
+    await fs.mkdir(path.join(rootDir, '03-prompts', '1-identity'), { recursive: true });
+    await fs.mkdir(path.join(rootDir, '03-prompts', '2-content'), { recursive: true });
+    await fs.mkdir(path.join(rootDir, '03-prompts', '3-uiux'), { recursive: true });
+
+    const meta: MetaJson = {
+      url,
+      jobId,
+      startedAt: new Date().toISOString(),
+      status: 'running',
+    };
+    await fs.writeFile(path.join(rootDir, 'meta.json'), JSON.stringify(meta, null, 2));
+    return new JobStore(jobId, rootDir, url);
+  }
+
+  static reattach(jobId: string, url: string): JobStore {
+    const rootDir = path.join(ROOT, jobId);
+    return new JobStore(jobId, rootDir, url);
+  }
+
+  async writeScrape(
+    scraped: { screenshot: Buffer; rawHtml: string; metadata: unknown },
+    strippedHtml: string,
+  ): Promise<void> {
+    const dir = path.join(this.rootDir, '01-scrape');
+    await fs.writeFile(path.join(dir, 'screenshot.png'), scraped.screenshot);
+    await fs.writeFile(path.join(dir, 'raw.html'), scraped.rawHtml);
+    if (strippedHtml) await fs.writeFile(path.join(dir, 'stripped.html'), strippedHtml);
+    await fs.writeFile(path.join(dir, 'metadata.json'), JSON.stringify(scraped.metadata, null, 2));
+  }
+
+  async writeMetrics(metrics: unknown): Promise<void> {
+    await fs.writeFile(
+      path.join(this.rootDir, '02-parse', 'metrics.json'),
+      JSON.stringify(metrics, null, 2),
+    );
+  }
+
+  async writePrompt(
+    name: 'identity' | 'content' | 'uiux',
+    request: { system: string; user: string; screenshotPath: string },
+    response: unknown,
+  ): Promise<void> {
+    const slot = { identity: '1-identity', content: '2-content', uiux: '3-uiux' }[name];
+    const dir = path.join(this.rootDir, '03-prompts', slot);
+    await fs.writeFile(path.join(dir, 'request.json'), JSON.stringify(request, null, 2));
+    await fs.writeFile(path.join(dir, 'response.json'), JSON.stringify(response, null, 2));
+  }
+
+  async writeReport(report: unknown): Promise<void> {
+    await fs.writeFile(path.join(this.rootDir, 'report.json'), JSON.stringify(report, null, 2));
+  }
+
+  async finalize(status: FinalStatus, error?: PipelineError): Promise<void> {
+    const metaPath = path.join(this.rootDir, 'meta.json');
+    const meta: MetaJson = JSON.parse(await fs.readFile(metaPath, 'utf-8'));
+    meta.status = status;
+    meta.finishedAt = new Date().toISOString();
+    if (error) {
+      meta.error = {
+        code: error.code,
+        step: error.step,
+        message: error.userMessage,
+        cause: error.cause ? String(error.cause) : undefined,
+      };
+    }
+    await fs.writeFile(metaPath, JSON.stringify(meta, null, 2));
+  }
+
+  screenshotPath(): string {
+    return path.join(this.rootDir, '01-scrape', 'screenshot.png');
+  }
+}
+
+function slugifyUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.hostname.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+  } catch {
+    return url.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40);
+  }
+}
