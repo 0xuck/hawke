@@ -7,6 +7,7 @@ import { UrlInputForm } from '@/components/url-input';
 import { PipelineProgress } from '@/components/pipeline-progress';
 import { ScreenshotPreview } from '@/components/screenshot-preview';
 import { ReportView } from '@/components/report/report-view';
+import { ErrorState } from '@/components/error-state';
 
 const INITIAL: AnalysisState = { status: 'idle' };
 
@@ -36,7 +37,14 @@ export default function HomePage() {
       </header>
 
       {state.status === 'idle' && (
-        <UrlInputForm onSubmit={analyze} />
+        <div className="flex flex-col gap-6">
+          <div>
+            <h2 className="text-xl font-medium">Get a quality report for any landing page</h2>
+            <p className="mt-1 text-sm text-neutral-500">Paste a URL. Hawke scrapes it, runs three AI passes, and returns content + UI/UX scores in about a minute.</p>
+          </div>
+          <UrlInputForm onSubmit={analyze} />
+          <p className="text-xs text-neutral-400">Try: stripe.com · linear.app · vercel.com</p>
+        </div>
       )}
 
       {state.status === 'analyzing' && (
@@ -60,16 +68,13 @@ export default function HomePage() {
       )}
 
       {state.status === 'error' && (
-        <div className="flex flex-col gap-3 rounded border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-          <strong>{state.code}</strong>
-          <span>{state.message}</span>
-          <button
-            onClick={() => dispatch({ type: 'reset' })}
-            className="self-start rounded border border-red-300 bg-white px-3 py-1.5 hover:bg-red-50"
-          >
-            Try another URL
-          </button>
-        </div>
+        <ErrorState
+          code={state.code}
+          message={state.message}
+          retryable={state.retryable}
+          onRetry={state.retryable ? () => analyze(state.url) : undefined}
+          onReset={() => dispatch({ type: 'reset' })}
+        />
       )}
     </main>
   );
