@@ -86,6 +86,8 @@ export interface ScrapedPage {
   screenshotHeight: number;
   // EXPERIMENTAL (section-boundary harness): DOM-measured section blocks.
   domBlocks: DomBlockT[];
+  // Full-resolution screenshot (pre-`capForVision`), kept for slice-vision tiling.
+  screenshotFull?: Buffer;
   // True when the page likely didn't fully render (short content) — framing/crops
   // for below-fold sections may be missing or cut; consumers should treat low-confidence.
   incompleteCapture: boolean;
@@ -203,6 +205,7 @@ export async function finishScrape(
     screenshotWidth: width,
     screenshotHeight: height,
     domBlocks: capture.domBlocks,
+    screenshotFull: original,
     incompleteCapture: domShort || truncated,
     rawHtml: capture.html,
     metadata: {

@@ -1,9 +1,9 @@
 import { JobStore } from '@/lib/storage/job-store';
 import { scrape, type ScrapedPage } from './scrape';
 import { parsePage } from './parse';
-import { runIdentity, runContent, runUIUX, runSections } from './analyze';
+import { runIdentity, runContent, runUIUX, runSections, runSliceVision } from './analyze';
 import { scrapePlaywright } from './scrape-playwright';
-import { buildReport, buildReportFromSections } from './report';
+import { buildReport, buildReportFromSections, buildReportFromSlices } from './report';
 import { buildSections } from './sections';
 
 export type ScrapeEngine = 'firecrawl' | 'playwright';
@@ -94,10 +94,26 @@ export async function* runPipeline(
     logStep(store.jobId, 'sections', 'started');
     const secStart = Date.now();
     const meta = { title: scraped.metadata.title, description: scraped.metadata.description };
-    const domSectionCount = buildSections(scraped.domBlocks).length;
 
     let report;
-    if (domSectionCount >= 2) {
+    if (engine === 'playwright') {
+      // Slice-vision: Claude segments the page itself from ordered full-res tiles.
+      logStep(store.jobId, 'sections', 'slice-vision');
+      const analysis = await runSliceVision(scraped, calibration, store, aborter.signal);
+      report = buildReportFromSlices({
+        jobId: store.jobId,
+        url,
+        screenshotUrl: displayScreenshotUrl,
+        screenshotWidth: scraped.screenshotWidth,
+        screenshotHeight: scraped.screenshotHeight,
+        metadata: meta,
+        calibration,
+        technical_metrics: metrics,
+        analysis,
+        incompleteCapture: scraped.incompleteCapture,
+      });
+      logStep(store.jobId, 'sections', 'slice-done', { durationMs: Date.now() - secStart, sections: analysis.sections.length });
+    } else if (buildSections(scraped.domBlocks).length >= 2) {
       const { sections: domSections, analysis } = await runSections(scraped, calibration, store, aborter.signal);
       report = buildReportFromSections({
         jobId: store.jobId,

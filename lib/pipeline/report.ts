@@ -1,6 +1,6 @@
 import type {
   CalibrationT, ContentAnalysisT, ContentSectionT, FindingT,
-  MergedSectionT, ReportT, UIUXAnalysisT, UIUXSectionScoreT, SectionsAnalysisT,
+  MergedSectionT, ReportT, UIUXAnalysisT, UIUXSectionScoreT, SectionsAnalysisT, SliceAnalysisT,
 } from '@/lib/schemas/report';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
 import type { DomSection } from './sections';
@@ -82,6 +82,60 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
       suggestions: s.note ? [s.note] : [],
     };
   });
+  const content_score = input.analysis.overall_content_score;
+  const uiux_score = input.analysis.overall_uiux_score;
+  const top_findings = input.analysis.findings
+    .slice()
+    .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority])
+    .slice(0, 5);
+  return {
+    jobId: input.jobId,
+    url: input.url,
+    screenshotUrl: input.screenshotUrl,
+    screenshotWidth: input.screenshotWidth,
+    screenshotHeight: input.screenshotHeight,
+    metadata: input.metadata,
+    calibration: input.calibration,
+    technical_metrics: input.technical_metrics,
+    overall: {
+      general_score: Math.round((content_score + uiux_score) / 2),
+      content_score,
+      uiux_score,
+      top_findings,
+    },
+    dimensions: input.analysis.dimensions,
+    sections,
+    incompleteCapture: input.incompleteCapture,
+    disclaimer: DISCLAIMER,
+  };
+}
+
+export interface BuildReportFromSlicesInput {
+  jobId: string;
+  url: string;
+  screenshotUrl: string;
+  screenshotWidth: number;
+  screenshotHeight: number;
+  metadata: { title: string; description: string | null };
+  calibration: CalibrationT;
+  technical_metrics: TechnicalMetrics;
+  analysis: SliceAnalysisT;
+  incompleteCapture: boolean;
+}
+
+/** Builds the report from Claude's own (slice-vision) sections — no DOM regions
+ * (region: null), so the UI shows the section list without per-section crops. */
+export function buildReportFromSlices(input: BuildReportFromSlicesInput): ReportT {
+  const sections: MergedSectionT[] = input.analysis.sections.map((s) => ({
+    name: s.name,
+    role: s.role,
+    content: { score: s.content_score, reasoning: s.content_reasoning, recommendations: [] },
+    uiux: { score: s.uiux_score, reasoning: s.uiux_reasoning, recommendations: [] },
+    region: null,
+    positives: [],
+    negatives: [],
+    suggestions: s.note ? [s.note] : [],
+  }));
   const content_score = input.analysis.overall_content_score;
   const uiux_score = input.analysis.overall_uiux_score;
   const top_findings = input.analysis.findings

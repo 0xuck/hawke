@@ -103,6 +103,26 @@ export const SectionsAnalysis = z.object({
   findings: z.array(Finding),
 });
 
+// Slice-vision: Claude segments the page itself from ordered full-res tiles, so its
+// sections have no index/DOM boundary (flat scalars for the strict-grammar limit).
+export const SliceSectionScore = z.object({
+  name: z.string(),
+  role: z.string(),
+  content_score: z.number().int().min(1).max(10),
+  content_reasoning: z.string(),
+  uiux_score: z.number().int().min(1).max(10),
+  uiux_reasoning: z.string(),
+  note: z.string(),
+});
+
+export const SliceAnalysis = z.object({
+  overall_content_score: z.number().int().min(1).max(10),
+  overall_uiux_score: z.number().int().min(1).max(10),
+  dimensions: Dimensions,
+  sections: z.array(SliceSectionScore),
+  findings: z.array(Finding),
+});
+
 export const MergedSection = z.object({
   name: z.string(),
   role: z.string(),
@@ -143,6 +163,8 @@ export const Report = z.object({
 export type RegionT = z.infer<typeof Region>;
 export type SectionScoreT = z.infer<typeof SectionScore>;
 export type SectionsAnalysisT = z.infer<typeof SectionsAnalysis>;
+export type SliceSectionScoreT = z.infer<typeof SliceSectionScore>;
+export type SliceAnalysisT = z.infer<typeof SliceAnalysis>;
 export type CalibrationT = z.infer<typeof Calibration>;
 export type ContentAnalysisT = z.infer<typeof ContentAnalysis>;
 export type ContentSectionT = z.infer<typeof ContentSection>;

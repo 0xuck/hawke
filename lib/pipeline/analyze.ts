@@ -6,9 +6,12 @@ import {
   ContentAnalysis, type ContentAnalysisT,
   UIUXAnalysis, type UIUXAnalysisT,
   SectionsAnalysis, type SectionsAnalysisT,
+  SliceAnalysis, type SliceAnalysisT,
 } from '@/lib/schemas/report';
 import { buildSections, type DomSection } from './sections';
+import { sliceImage } from './slice-image';
 import { SECTIONS_SYSTEM, buildSectionsUserText } from '@/lib/prompts/sections';
+import { SLICE_SYSTEM, buildSliceUserText } from '@/lib/prompts/slice-vision';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
 import type { ScrapedPage } from './scrape';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
@@ -168,6 +171,40 @@ export async function runSections(
     analysis,
   );
   return { sections, analysis };
+}
+
+/**
+ * Slice-vision: slice the full-resolution screenshot into ordered top-to-bottom
+ * tiles and let Claude segment the page itself from the visual flow. No DOM
+ * boundaries — Claude returns its own sections.
+ */
+export async function runSliceVision(
+  scraped: ScrapedPage,
+  calibration: CalibrationT,
+  store: JobStore,
+  signal?: AbortSignal,
+): Promise<SliceAnalysisT> {
+  const fullBuf = scraped.screenshotFull ?? scraped.screenshot;
+  const tiles = await sliceImage(fullBuf);
+  const images = tiles.map((buf, i) => ({ label: `Part ${i + 1} of ${tiles.length}`, buf }));
+  for (let i = 0; i < tiles.length; i++) {
+    await store.writeCrop('tile', i, tiles[i]);
+  }
+  const userText = buildSliceUserText(calibration, tiles.length);
+  const analysis = await callClaudeImages({
+    system: SLICE_SYSTEM,
+    userText,
+    images,
+    schema: SliceAnalysis,
+    step: 'uiux',
+    signal,
+  });
+  await store.writePrompt(
+    'uiux',
+    { system: SLICE_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
+    analysis,
+  );
+  return analysis;
 }
 
 interface ClaudeCallArgs<T> {
