@@ -62,10 +62,14 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
       throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
     }
 
+    // Let content load first (inner-scroll containers must be populated/sized before
+    // we can neutralize them), then expand inner scrollers so the document grows.
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1000);
     await neutralizeInnerScroll(page);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
+    // Now scroll the (expanded) document to trigger any below-fold lazy-load.
     await autoScroll(page);
-    // Best-effort network settle (chatty sites never truly idle — don't hang on it).
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     if (settleMs > 0) await page.waitForTimeout(settleMs);
     if (signal?.aborted) {
