@@ -1,0 +1,77 @@
+import type { Page } from 'playwright';
+import { withPage } from './browser';
+import { finishScrape, type RawCapture, type ScrapedPage } from './scrape';
+import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
+import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
+
+const GOTO_TIMEOUT_MS = 70_000;
+
+/** Step-scroll to trigger lazy-load, then settle at top. Bounded so a polluted
+ * (huge) scrollHeight can't make this run forever. Playwright's fullPage screenshot
+ * still captures the whole page; this only nudges dynamic content to load. */
+async function autoScroll(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const step = Math.max(300, window.innerHeight);
+    const maxSteps = 60;
+    for (let i = 0; i < maxSteps; i++) {
+      window.scrollBy(0, step);
+      await new Promise((r) => setTimeout(r, 80));
+      const h = document.documentElement.scrollHeight;
+      if (window.scrollY + window.innerHeight >= h - 2) break;
+    }
+    window.scrollTo(0, 0);
+  });
+}
+
+async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): Promise<RawCapture> {
+  return withPage(async (page) => {
+    let status = 200;
+    try {
+      const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: GOTO_TIMEOUT_MS });
+      status = resp?.status() ?? 200;
+    } catch (e) {
+      const msg = String((e as { message?: string })?.message ?? e);
+      if (msg.includes('ERR_NAME_NOT_RESOLVED') || msg.includes('ERR_CONNECTION') || msg.includes('ERR_ADDRESS_UNREACHABLE')) {
+        throw new PipelineError(ErrorCode.UNREACHABLE_URL, USER_MESSAGES[ErrorCode.UNREACHABLE_URL], 'scrape', false, e);
+      }
+      if (msg.toLowerCase().includes('timeout')) {
+        throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
+      }
+      throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
+    }
+
+    await autoScroll(page);
+    // Best-effort network settle (chatty sites never truly idle — don't hang on it).
+    await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+    if (settleMs > 0) await page.waitForTimeout(settleMs);
+    if (signal?.aborted) {
+      throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
+    }
+
+    const html = await page.content();
+    const measureRaw = await page.evaluate(SECTION_MEASURE_SCRIPT);
+    const measure = readMeasureResult({ javascriptReturns: [{ value: measureRaw }] });
+    const metadata = await page.evaluate(() => ({
+      title: document.title || '',
+      description: (document.querySelector('meta[name="description"]') as HTMLMetaElement | null)?.content ?? null,
+      ogDescription: (document.querySelector('meta[property="og:description"]') as HTMLMetaElement | null)?.content ?? null,
+    }));
+    const screenshotBuffer = await page.screenshot({ fullPage: true });
+
+    return {
+      html,
+      metadata: { ...metadata, statusCode: status },
+      statusCode: status,
+      domBlocks: measure.blocks,
+      vw: measure.vw,
+      contentPx: measure.contentPx,
+      screenshotBuffer,
+    };
+  });
+}
+
+/** Playwright scrape engine — same `ScrapedPage` contract as the Firecrawl `scrape`. */
+export async function scrapePlaywright(url: string, signal?: AbortSignal): Promise<ScrapedPage> {
+  const initial = await pwCapture(url, 600, signal);
+  return finishScrape(url, initial, /* allowRetry */ true, (w) => pwCapture(url, w, signal));
+}

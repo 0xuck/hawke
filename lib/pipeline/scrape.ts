@@ -58,11 +58,25 @@ async function capForVision(buf: Buffer): Promise<Buffer> {
   }
 }
 
-interface ScrapeMeta {
+export interface ScrapeMeta {
   title?: string | null;
   description?: string | null;
   ogDescription?: string | null;
   statusCode?: number;
+}
+
+/** Engine-agnostic raw capture handed to `finishScrape`. A capture provides EITHER a
+ * `screenshotUrl` (Firecrawl CDN, fetched later) or an in-memory `screenshotBuffer`
+ * (Playwright). Both engines produce the same downstream `ScrapedPage`. */
+export interface RawCapture {
+  html: string;
+  metadata: ScrapeMeta;
+  statusCode: number;
+  domBlocks: DomBlockT[];
+  vw: number;
+  contentPx: number;
+  screenshotUrl?: string;
+  screenshotBuffer?: Buffer;
 }
 
 export interface ScrapedPage {
@@ -98,14 +112,10 @@ async function fetchScreenshot(url: string): Promise<Buffer> {
 
 export async function scrape(url: string, signal?: AbortSignal): Promise<ScrapedPage> {
   const initial = await firecrawlScrape(url, 2000, signal);
-  return await postProcess(url, initial, /* allowRetry */ true, signal);
+  return await finishScrape(url, initial, /* allowRetry */ true, (w) => firecrawlScrape(url, w, signal));
 }
 
-async function firecrawlScrape(
-  url: string,
-  waitForMs: number,
-  signal?: AbortSignal,
-): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; vw: number; contentPx: number }> {
+async function firecrawlScrape(url: string, waitForMs: number, signal?: AbortSignal): Promise<RawCapture> {
   try {
     const doc = await client().scrape(url, {
       formats: ['html', { type: 'screenshot', fullPage: true }],
@@ -141,59 +151,64 @@ async function firecrawlScrape(
   }
 }
 
-async function postProcess(
+/**
+ * Engine-agnostic post-processing shared by Firecrawl and Playwright: detection
+ * checks, the sparse/incomplete/truncated retry (via the engine's `recapture`),
+ * screenshot capping, and the final `ScrapedPage`.
+ */
+export async function finishScrape(
   url: string,
-  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; vw: number; contentPx: number },
+  capture: RawCapture,
   allowRetry: boolean,
-  signal?: AbortSignal,
+  recapture: (waitMs: number) => Promise<RawCapture>,
 ): Promise<ScrapedPage> {
-  if (isBotProtected({ statusCode: result.statusCode, html: result.html })) {
+  if (isBotProtected({ statusCode: capture.statusCode, html: capture.html })) {
     throw new PipelineError(ErrorCode.BOT_PROTECTION, USER_MESSAGES[ErrorCode.BOT_PROTECTION], 'scrape', false);
   }
-  if (isLoginWall(result.html, { title: result.metadata?.title })) {
+  if (isLoginWall(capture.html, { title: capture.metadata?.title })) {
     throw new PipelineError(ErrorCode.LOGIN_WALL, USER_MESSAGES[ErrorCode.LOGIN_WALL], 'scrape', false);
   }
-  const sparse = result.html.length < MIN_HTML_LENGTH;
-  const domShort = isLikelyIncomplete(result.contentPx);
+  const sparse = capture.html.length < MIN_HTML_LENGTH;
+  const domShort = isLikelyIncomplete(capture.contentPx);
   // Retry once with a longer wait when the HTML is sparse OR the DOM rendered too
-  // short (dynamic/lazy content not yet loaded). The longer wait gives it time.
+  // short (dynamic/lazy content not yet loaded).
   if ((sparse || domShort) && allowRetry) {
-    const retried = await firecrawlScrape(url, RETRY_WAIT_MS, signal);
-    return await postProcess(url, retried, /* allowRetry */ false, signal);
+    return await finishScrape(url, await recapture(RETRY_WAIT_MS), /* allowRetry */ false, recapture);
   }
   if (sparse) {
     throw new PipelineError(ErrorCode.CONTENT_TOO_SPARSE, USER_MESSAGES[ErrorCode.CONTENT_TOO_SPARSE], 'scrape', false);
   }
-  if (!result.screenshotUrl) {
-    throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
-  }
-  const original = await fetchScreenshot(result.screenshotUrl);
 
-  // The screenshot can be truncated (Firecrawl captured fewer pixels than the DOM's
-  // real content). Retry once with a longer wait; if still truncated, flag the result.
+  const original = capture.screenshotBuffer
+    ?? (capture.screenshotUrl ? await fetchScreenshot(capture.screenshotUrl) : null);
+  if (!original) {
+    throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Scrape returned no screenshot.', 'scrape', true);
+  }
+
+  // The screenshot can be truncated (captured fewer pixels than the DOM's real
+  // content). Retry once; if still truncated, flag the result.
   const origDims = readPngDimensions(original);
-  const truncated = isTruncatedCapture(origDims.height, origDims.width, result.vw, result.contentPx);
+  const truncated = isTruncatedCapture(origDims.height, origDims.width, capture.vw, capture.contentPx);
   if (truncated && allowRetry) {
-    const retried = await firecrawlScrape(url, RETRY_WAIT_MS, signal);
-    return await postProcess(url, retried, /* allowRetry */ false, signal);
+    return await finishScrape(url, await recapture(RETRY_WAIT_MS), /* allowRetry */ false, recapture);
   }
 
-  const contentCapped = await capContentHeight(original, result.vw, result.contentPx);
+  const contentCapped = await capContentHeight(original, capture.vw, capture.contentPx);
   const screenshot = await capForVision(contentCapped);
   const { width, height } = readPngDimensions(screenshot);
 
   return {
     screenshot,
-    screenshotUrl: result.screenshotUrl,
+    screenshotUrl: capture.screenshotUrl ?? '',
     screenshotWidth: width,
     screenshotHeight: height,
-    domBlocks: result.domBlocks,
+    domBlocks: capture.domBlocks,
     incompleteCapture: domShort || truncated,
-    rawHtml: result.html,
+    rawHtml: capture.html,
     metadata: {
-      title: result.metadata?.title ?? '',
-      description: result.metadata?.description ?? null,
-      ogDescription: result.metadata?.ogDescription ?? null,
+      title: capture.metadata?.title ?? '',
+      description: capture.metadata?.description ?? null,
+      ogDescription: capture.metadata?.ogDescription ?? null,
       sourceUrl: url,
     },
   };
