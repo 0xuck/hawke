@@ -108,6 +108,11 @@ export class JobStore {
     await fs.writeFile(path.join(this.rootDir, 'report.json'), JSON.stringify(report, null, 2));
   }
 
+  // EXPERIMENTAL (section-boundary harness): per-job comparison data for the 3 methods.
+  async writeExperiment(data: unknown): Promise<void> {
+    await fs.writeFile(path.join(this.rootDir, 'sections-experiment.json'), JSON.stringify(data, null, 2));
+  }
+
   async finalize(status: FinalStatus, error?: PipelineError): Promise<void> {
     const metaPath = path.join(this.rootDir, 'meta.json');
     const meta: MetaJson = JSON.parse(await fs.readFile(metaPath, 'utf-8'));

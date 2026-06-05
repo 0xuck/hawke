@@ -12,6 +12,7 @@ import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/er
 import { IDENTITY_SYSTEM, buildIdentityUserText, excerptHtml } from '@/lib/prompts/identity';
 import { CONTENT_SYSTEM, buildContentUserText } from '@/lib/prompts/content';
 import { UIUX_SYSTEM, buildUIUXUserText } from '@/lib/prompts/uiux';
+import { applyMethods, resolveLiveRegion } from './segment';
 import { JobStore } from '@/lib/storage/job-store';
 
 const MODEL = anthropic('claude-opus-4-8');
@@ -78,7 +79,7 @@ export async function runUIUX(
   store: JobStore,
   signal?: AbortSignal,
 ): Promise<UIUXAnalysisT> {
-  const userText = buildUIUXUserText(calibration);
+  const userText = buildUIUXUserText(calibration, scraped.domBlocks);
   const response = await callClaude({
     system: UIUX_SYSTEM,
     userText,
@@ -87,6 +88,21 @@ export async function runUIUX(
     step: 'uiux',
     signal,
   });
+
+  // EXPERIMENTAL (section-boundary harness): compute all 3 methods' regions, persist a
+  // comparison sidecar, and set the LIVE region via the fallback ladder (geometry → vision).
+  const methods = applyMethods(response.sections, scraped.domBlocks);
+  await store.writeExperiment({
+    formatScreenshotUrl: scraped.screenshotUrl,
+    formatW: scraped.screenshotWidth,
+    formatH: scraped.screenshotHeight,
+    actionScreenshotUrl: scraped.actionScreenshotUrl,
+    actionW: scraped.actionScreenshotWidth,
+    actionH: scraped.actionScreenshotHeight,
+    sections: methods,
+  });
+  response.sections = response.sections.map((s, i) => ({ ...s, region: resolveLiveRegion(methods[i]) }));
+
   await store.writePrompt(
     'uiux',
     { system: UIUX_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
