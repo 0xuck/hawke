@@ -23,6 +23,28 @@ async function autoScroll(page: Page): Promise<void> {
   });
 }
 
+/** Some sites (e.g. SharePoint's `div#s4-workspace`, akbank) keep all content inside
+ * an inner-scroll container, so the document stays one viewport tall and `fullPage`
+ * captures only the fold. Neutralize large inner scrollers (height:auto, overflow
+ * visible) so the document grows to its real content height and fullPage captures it. */
+async function neutralizeInnerScroll(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll('*').forEach((el) => {
+      const e = el as HTMLElement;
+      const cs = getComputedStyle(e);
+      if (
+        (cs.overflowY === 'auto' || cs.overflowY === 'scroll') &&
+        e.scrollHeight > e.clientHeight + 50 &&
+        e.clientHeight > 300
+      ) {
+        e.style.height = 'auto';
+        e.style.maxHeight = 'none';
+        e.style.overflowY = 'visible';
+      }
+    });
+  });
+}
+
 async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): Promise<RawCapture> {
   return withPage(async (page) => {
     let status = 200;
@@ -40,6 +62,8 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
       throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
     }
 
+    await neutralizeInnerScroll(page);
+    await page.waitForTimeout(300);
     await autoScroll(page);
     // Best-effort network settle (chatty sites never truly idle — don't hang on it).
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
