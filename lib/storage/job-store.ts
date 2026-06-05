@@ -50,7 +50,16 @@ export class JobStore {
   }
 
   async writeScrape(
-    scraped: { screenshot: Buffer; rawHtml: string; metadata: unknown },
+    scraped: {
+      screenshot: Buffer;
+      rawHtml: string;
+      metadata: unknown;
+      // EXPERIMENTAL (section-boundary harness)
+      domBlocks?: unknown;
+      actionScreenshotUrl?: string;
+      actionScreenshotWidth?: number;
+      actionScreenshotHeight?: number;
+    },
     strippedHtml: string,
   ): Promise<void> {
     const dir = path.join(this.rootDir, '01-scrape');
@@ -58,6 +67,23 @@ export class JobStore {
     await fs.writeFile(path.join(dir, 'raw.html'), scraped.rawHtml);
     if (strippedHtml) await fs.writeFile(path.join(dir, 'stripped.html'), strippedHtml);
     await fs.writeFile(path.join(dir, 'metadata.json'), JSON.stringify(scraped.metadata, null, 2));
+    if (scraped.domBlocks !== undefined) {
+      await fs.writeFile(path.join(dir, 'dom-blocks.json'), JSON.stringify(scraped.domBlocks, null, 2));
+    }
+    if (scraped.actionScreenshotUrl !== undefined) {
+      await fs.writeFile(
+        path.join(dir, 'action-screenshot.json'),
+        JSON.stringify(
+          {
+            url: scraped.actionScreenshotUrl,
+            width: scraped.actionScreenshotWidth ?? 0,
+            height: scraped.actionScreenshotHeight ?? 0,
+          },
+          null,
+          2,
+        ),
+      );
+    }
   }
 
   async writeMetrics(metrics: unknown): Promise<void> {

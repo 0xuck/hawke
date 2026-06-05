@@ -7,6 +7,14 @@ import { parsePage } from '@/lib/pipeline/parse';
 import type { ScrapedPage } from '@/lib/pipeline/scrape';
 import { readPngDimensions } from '@/lib/pipeline/png';
 
+async function readJsonOr<T>(file: string, fallback: T): Promise<T> {
+  try {
+    return JSON.parse(await fs.readFile(file, 'utf-8')) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 async function main() {
   const jobId = process.argv[2];
   if (!jobId) {
@@ -21,11 +29,18 @@ async function main() {
   await fs.writeFile(path.join(dir, '02-parse', 'metrics.json'), JSON.stringify(metrics, null, 2));
 
   const { width: shotW, height: shotH } = readPngDimensions(screenshot);
+  // Reload experiment inputs persisted at scrape time (so re-runs use real geometry).
+  const domBlocks = await readJsonOr(path.join(dir, '01-scrape', 'dom-blocks.json'), []);
+  const actionSS = await readJsonOr(path.join(dir, '01-scrape', 'action-screenshot.json'), { url: '', width: 0, height: 0 });
   const scraped: ScrapedPage = {
     screenshot,
     screenshotUrl: '',
     screenshotWidth: shotW,
     screenshotHeight: shotH,
+    domBlocks,
+    actionScreenshotUrl: actionSS.url ?? '',
+    actionScreenshotWidth: actionSS.width ?? 0,
+    actionScreenshotHeight: actionSS.height ?? 0,
     rawHtml,
     metadata: {
       title: meta.title ?? '',

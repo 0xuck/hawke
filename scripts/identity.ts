@@ -18,6 +18,10 @@ async function loadJob(jobId: string): Promise<{ scraped: ScrapedPage; strippedH
     screenshotUrl: '',
     screenshotWidth: shotW,
     screenshotHeight: shotH,
+    domBlocks: [],
+    actionScreenshotUrl: '',
+    actionScreenshotWidth: 0,
+    actionScreenshotHeight: 0,
     rawHtml,
     metadata: {
       title: meta.title ?? '',
