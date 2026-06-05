@@ -44,9 +44,15 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
     });
   }
 
-  // The real content height is the largest measured bottom (includes any full-page
-  // root wrapper such as div#__next). Normalize everything by it.
-  const contentH = raw.length ? Math.max.apply(null, raw.map((b) => b.botPx)) || scrollH : scrollH;
+  // Real content height = the largest measured bottom, but EXCLUDING page-spanning
+  // outlier wrappers (e.g. a div#__next whose height equals a polluted scrollHeight
+  // many times the visible content). Such a wrapper would otherwise become the
+  // normalizer and squash every real block toward 0. We drop blocks taller than half
+  // the tallest bottom, then take the max bottom of the rest (footers/sections are
+  // short-but-low, so they still pin the true content height).
+  const maxBot = raw.length ? Math.max.apply(null, raw.map((b) => b.botPx)) : scrollH;
+  const realBlocks = raw.filter((b) => (b.botPx - b.topPx) < maxBot * 0.5);
+  const contentH = (realBlocks.length ? Math.max.apply(null, realBlocks.map((b) => b.botPx)) : maxBot) || scrollH;
   let out = raw.map((b) => ({
     tag: b.tag, id: b.id, className: b.className, role: b.role, snippet: b.snippet,
     top: Math.max(0, Math.min(1, b.topPx / contentH)),
