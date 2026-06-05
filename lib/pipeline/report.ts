@@ -72,12 +72,12 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
     return {
       name: s.name,
       role: s.role,
-      content: s.content,
-      uiux: s.uiux,
+      content: { score: s.content_score, reasoning: s.content_reasoning, recommendations: [] },
+      uiux: { score: s.uiux_score, reasoning: s.uiux_reasoning, recommendations: [] },
       region: dom ? { top: dom.top, bottom: dom.bottom } : null,
-      positives: s.positives,
-      negatives: s.negatives,
-      suggestions: s.suggestions,
+      positives: [],
+      negatives: [],
+      suggestions: s.note ? [s.note] : [],
     };
   });
   const content_score = input.analysis.overall_content_score;

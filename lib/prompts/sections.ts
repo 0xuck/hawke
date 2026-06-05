@@ -15,9 +15,9 @@ Your task — return strict JSON matching the schema:
 1. For EACH given section (by its index), return:
    - name: a short human label (e.g. "Hero", "Pricing", "Footer")
    - role: one phrase on its purpose
-   - content: { score 1-10, reasoning, recommendations[] } — copy/message quality
-   - uiux: { score 1-10, reasoning, recommendations[] } — visual design of THIS section's image
-   - positives[], negatives[], suggestions[]
+   - content_score (1-10) + content_reasoning — copy/message quality
+   - uiux_score (1-10) + uiux_reasoning — visual design of THIS section's image
+   - note: one short line combining the key positive/negative/suggestion
    Return exactly one entry per supplied index; never add or drop sections.
 2. Score 8 overall dimensions (1-10 each, reasoning + recs):
    funnel_logic, message_hierarchy, content_completeness, visual_hierarchy,

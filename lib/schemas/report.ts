@@ -82,15 +82,17 @@ export const Dimensions = z.object({
 
 // DOM-first section analysis: Claude scores the supplied sections by index (it does
 // NOT invent boundaries — those come from the DOM).
+// Flat scalars (no nested objects/arrays) to keep the strict-output grammar small
+// enough for one multi-section call.
 export const SectionScore = z.object({
   index: z.number().int(),
   name: z.string(),
   role: z.string(),
-  content: ScoredItem,
-  uiux: ScoredItem,
-  positives: z.array(z.string()),
-  negatives: z.array(z.string()),
-  suggestions: z.array(z.string()),
+  content_score: z.number().int().min(1).max(10),
+  content_reasoning: z.string(),
+  uiux_score: z.number().int().min(1).max(10),
+  uiux_reasoning: z.string(),
+  note: z.string(),
 });
 
 export const SectionsAnalysis = z.object({
