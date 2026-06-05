@@ -38,18 +38,6 @@ async function autoScroll(page: Page, stepWaitMs = 600): Promise<void> {
     }
     window.scrollTo(0, 0);
   }, stepWaitMs);
-  // After reveals fired, force any element still left hidden by a reveal animation visible.
-  await page.evaluate(() => {
-    document.querySelectorAll('body *').forEach((el) => {
-      const e = el as HTMLElement;
-      const cs = getComputedStyle(e);
-      if (parseFloat(cs.opacity) < 0.99 && e.offsetWidth > 0 && e.offsetHeight > 0) {
-        e.style.opacity = '1';
-        e.style.transform = 'none';
-        e.style.visibility = 'visible';
-      }
-    });
-  });
 }
 
 /** Some sites (e.g. SharePoint's `div#s4-workspace`, akbank) keep all content inside
