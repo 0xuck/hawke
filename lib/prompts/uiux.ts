@@ -1,4 +1,5 @@
 import type { CalibrationT } from '@/lib/schemas/report';
+import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 export const UIUX_SYSTEM = `You are a UI/UX analyst. You evaluate the page's visual design against the
 calibration provided.
@@ -20,16 +21,38 @@ Your task:
 2. For each section visible in the screenshot, return UI/UX score 1-10 with
    reasoning + recs. Use the calibration's expected_sections as your
    vocabulary; reuse those names to allow merging with the content analysis.
-   Also return "region": the section's vertical extent in the full-page
-   screenshot as { "top": <0-1>, "bottom": <0-1> }, fractions of the total
-   image height (0 = very top, 1 = very bottom, top < bottom). If you cannot
-   localize a section, set "region": null.
+
+   LOCATING SECTIONS (preferred — use the measured DOM blocks):
+   When a numbered "Measured DOM blocks" list is provided, each block is a real
+   measured region of the page in reading order. For each section, group the
+   consecutive blocks that belong to it and return "block_start" and "block_end"
+   (inclusive indices into that list). The system derives the exact pixel region
+   from those blocks — so this is the accurate path. Cover the page with no gaps
+   where possible; a section may span one or many blocks.
+
+   FALLBACK ("region"): also return your own visual estimate "region":
+   { "top": <0-1>, "bottom": <0-1> } (fractions of full image height, top < bottom).
+   This is only used when block_start/block_end are missing or unmappable. If you
+   truly cannot localize a section, set both block indices and region to null.
+   When NO block list is provided, rely on "region" only (block indices null).
 
 3. Surface 3-7 visual findings tagged: critical | important | improvement.
 
 Output strict JSON per the schema. All scores are integers 1-10.`;
 
-export function buildUIUXUserText(calibration: CalibrationT): string {
-  return `Calibration:
+export function buildUIUXUserText(calibration: CalibrationT, blocks: DomBlockT[] = []): string {
+  const base = `Calibration:
 ${JSON.stringify(calibration, null, 2)}`;
+  if (blocks.length === 0) return base;
+  const list = blocks
+    .map((b) => {
+      const sel = `${b.tag}${b.id ? `#${b.id}` : ''}${b.className ? `.${b.className.split(/\s+/)[0]}` : ''}`;
+      const span = `${b.top.toFixed(3)}..${b.bottom.toFixed(3)}`;
+      return `${b.index} | ${span} | ${sel} | "${b.snippet}"`;
+    })
+    .join('\n');
+  return `${base}
+
+Measured DOM blocks (index | top..bottom fraction | selector | snippet), top-to-bottom:
+${list}`;
 }

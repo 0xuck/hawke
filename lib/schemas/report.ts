@@ -48,6 +48,11 @@ export const UIUXSectionScore = z.object({
   name: z.string(),
   uiux: ScoredItem,
   region: Region.nullish(),
+  // EXPERIMENTAL (section-boundary harness): inclusive indices into the measured
+  // DOM block list. When present, the authoritative region is derived from geometry;
+  // `region` above is kept as the visual fallback estimate.
+  block_start: z.number().int().nullish(),
+  block_end: z.number().int().nullish(),
 });
 
 export const UIUXAnalysis = z.object({
