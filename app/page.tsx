@@ -1,6 +1,6 @@
 'use client';
 
-import { useReducer } from 'react';
+import { useReducer, useState } from 'react';
 import { reducer, sseEventToAction, type AnalysisState } from '@/lib/client/state';
 import { streamAnalyze } from '@/lib/client/analyze-client';
 import { UrlInputForm } from '@/components/url-input';
@@ -13,11 +13,13 @@ const INITIAL: AnalysisState = { status: 'idle' };
 
 export default function HomePage() {
   const [state, dispatch] = useReducer(reducer, INITIAL);
+  const [engine, setEngine] = useState<'firecrawl' | 'playwright'>('firecrawl');
 
   async function analyze(url: string) {
     dispatch({ type: 'submit', url });
     try {
       await streamAnalyze(url, {
+        engine,
         onEvent: (ev) => {
           const action = sseEventToAction(ev);
           if (action) dispatch(action);
@@ -43,6 +45,19 @@ export default function HomePage() {
             <p className="mt-1 text-sm text-neutral-500">Paste a URL. Hawke scrapes it, runs three AI passes, and returns content + UI/UX scores in about a minute.</p>
           </div>
           <UrlInputForm onSubmit={analyze} />
+          <div className="flex items-center gap-2 text-xs text-neutral-500">
+            <span>Scrape engine:</span>
+            {(['firecrawl', 'playwright'] as const).map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => setEngine(e)}
+                className={`rounded border px-2 py-0.5 ${engine === e ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-50'}`}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
           <p className="text-xs text-neutral-400">Try: stripe.com · linear.app · vercel.com</p>
         </div>
       )}
