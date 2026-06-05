@@ -8,8 +8,9 @@ import { SECTION_MEASURE_SCRIPT, readDomBlocksFromActions } from './dom-measure'
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 // Higher than the original 30s: we now run executeJavascript + a second full-page
-// screenshot action, which on very long pages exceeds the old budget.
-const SCRAPE_TIMEOUT_MS = 80_000;
+// screenshot action. Very long pages (e.g. stripe.com) need a generous budget to
+// render and stitch two full-page captures.
+const SCRAPE_TIMEOUT_MS = 110_000;
 // Anthropic vision rejects images whose width or height exceeds 8000px. Full-page
 // screenshots of long landing pages routinely exceed that, so we downscale the
 // vision-bound buffer to fit. The aspect ratio is preserved, so section regions
