@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 220;
 
-interface Body { url?: string; }
+interface Body { url?: string; engine?: string; }
 
 export async function POST(req: Request) {
   let body: Body;
@@ -18,11 +18,12 @@ export async function POST(req: Request) {
   if (!url || typeof url !== 'string') {
     return new Response(JSON.stringify({ error: 'Missing url' }), { status: 400 });
   }
+  const engine = body.engine === 'playwright' ? 'playwright' : 'firecrawl';
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const event of runPipeline(url)) {
+        for await (const event of runPipeline(url, { engine })) {
           controller.enqueue(encodeSseBytes(event));
         }
       } catch (e) {

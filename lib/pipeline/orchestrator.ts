@@ -2,8 +2,11 @@ import { JobStore } from '@/lib/storage/job-store';
 import { scrape, type ScrapedPage } from './scrape';
 import { parsePage } from './parse';
 import { runIdentity, runContent, runUIUX, runSections } from './analyze';
+import { scrapePlaywright } from './scrape-playwright';
 import { buildReport, buildReportFromSections } from './report';
 import { buildSections } from './sections';
+
+export type ScrapeEngine = 'firecrawl' | 'playwright';
 import { validateAndNormalizeUrl } from './url';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
 import type { SseEvent } from '@/lib/sse';
@@ -17,7 +20,12 @@ function logStep(jobId: string, step: string, status: string, extra: Record<stri
   console.log(parts.join(' '));
 }
 
-export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
+export async function* runPipeline(
+  rawUrl: string,
+  opts?: { engine?: ScrapeEngine },
+): AsyncGenerator<SseEvent> {
+  const engine: ScrapeEngine = opts?.engine === 'playwright' ? 'playwright' : 'firecrawl';
+  const scrapeFn = engine === 'playwright' ? scrapePlaywright : scrape;
   let url: string;
   try {
     url = validateAndNormalizeUrl(rawUrl);
@@ -42,18 +50,22 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
     yield { event: 'step', data: { step: 'scrape' satisfies StepName, status: 'started' } };
     logStep(store.jobId, 'scrape', 'started');
     let t = Date.now();
-    scraped = await scrape(url, aborter.signal);
+    scraped = await scrapeFn(url, aborter.signal);
     const parsed = parsePage(scraped.rawHtml);
     strippedHtml = parsed.strippedHtml;
     metrics = parsed.metrics;
     await store.writeScrape(scraped, strippedHtml);
+    // Playwright has no CDN screenshot URL; serve the stored screenshot locally.
+    const displayScreenshotUrl = engine === 'playwright'
+      ? `/api/job-image?job=${store.jobId}`
+      : scraped.screenshotUrl;
     yield {
       event: 'step',
       data: {
         step: 'scrape',
         status: 'done',
         durationMs: Date.now() - t,
-        preview: { screenshotUrl: scraped.screenshotUrl, metadataTitle: scraped.metadata.title },
+        preview: { screenshotUrl: displayScreenshotUrl, metadataTitle: scraped.metadata.title },
       },
     };
     logStep(store.jobId, 'scrape', 'done', { durationMs: Date.now() - t, htmlSize: scraped.rawHtml.length });
@@ -90,7 +102,7 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
       report = buildReportFromSections({
         jobId: store.jobId,
         url,
-        screenshotUrl: scraped.screenshotUrl,
+        screenshotUrl: displayScreenshotUrl,
         screenshotWidth: scraped.screenshotWidth,
         screenshotHeight: scraped.screenshotHeight,
         metadata: meta,
@@ -113,7 +125,7 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
       report = buildReport({
         jobId: store.jobId,
         url,
-        screenshotUrl: scraped.screenshotUrl,
+        screenshotUrl: displayScreenshotUrl,
         screenshotWidth: scraped.screenshotWidth,
         screenshotHeight: scraped.screenshotHeight,
         metadata: meta,
