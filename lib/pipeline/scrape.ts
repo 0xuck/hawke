@@ -5,11 +5,15 @@ import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 import { readPngDimensions } from './png';
 import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
+import { isLikelyIncomplete } from './capture-guard';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 // One full-page screenshot (format) + a cheap executeJavascript measurement action.
 // Banking/heavy sites can be slow to fully render; give them headroom.
 const SCRAPE_TIMEOUT_MS = 70_000;
+// Longer wait used on the single retry (sparse HTML or too-short render) to give
+// dynamic/lazy content time to load before we capture again.
+const RETRY_WAIT_MS = 9_000;
 // Anthropic vision rejects images whose width or height exceeds 8000px. Full-page
 // screenshots of long landing pages routinely exceed that, so we downscale the
 // vision-bound buffer to fit. The aspect ratio is preserved, so section regions
@@ -68,6 +72,9 @@ export interface ScrapedPage {
   screenshotHeight: number;
   // EXPERIMENTAL (section-boundary harness): DOM-measured section blocks.
   domBlocks: DomBlockT[];
+  // True when the page likely didn't fully render (short content) — framing/crops
+  // for below-fold sections may be missing or cut; consumers should treat low-confidence.
+  incompleteCapture: boolean;
   rawHtml: string;
   metadata: {
     title: string;
@@ -146,12 +153,16 @@ async function postProcess(
   if (isLoginWall(result.html, { title: result.metadata?.title })) {
     throw new PipelineError(ErrorCode.LOGIN_WALL, USER_MESSAGES[ErrorCode.LOGIN_WALL], 'scrape', false);
   }
-  if (result.html.length < MIN_HTML_LENGTH) {
-    if (!allowRetry) {
-      throw new PipelineError(ErrorCode.CONTENT_TOO_SPARSE, USER_MESSAGES[ErrorCode.CONTENT_TOO_SPARSE], 'scrape', false);
-    }
-    const retried = await firecrawlScrape(url, 6000, signal);
+  const sparse = result.html.length < MIN_HTML_LENGTH;
+  const incomplete = isLikelyIncomplete(result.contentPx);
+  // Retry once with a longer wait when the HTML is sparse OR the page rendered too
+  // short (dynamic/lazy content not yet loaded). The longer wait gives it time.
+  if ((sparse || incomplete) && allowRetry) {
+    const retried = await firecrawlScrape(url, RETRY_WAIT_MS, signal);
     return await postProcess(url, retried, /* allowRetry */ false, signal);
+  }
+  if (sparse) {
+    throw new PipelineError(ErrorCode.CONTENT_TOO_SPARSE, USER_MESSAGES[ErrorCode.CONTENT_TOO_SPARSE], 'scrape', false);
   }
   if (!result.screenshotUrl) {
     throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
@@ -167,6 +178,7 @@ async function postProcess(
     screenshotWidth: width,
     screenshotHeight: height,
     domBlocks: result.domBlocks,
+    incompleteCapture: incomplete,
     rawHtml: result.html,
     metadata: {
       title: result.metadata?.title ?? '',

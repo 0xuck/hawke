@@ -37,6 +37,7 @@ async function main() {
     screenshotWidth: shotW,
     screenshotHeight: shotH,
     domBlocks,
+    incompleteCapture: false,
     rawHtml,
     metadata: {
       title: meta.title ?? '',

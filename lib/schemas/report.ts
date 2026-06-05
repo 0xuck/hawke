@@ -134,6 +134,9 @@ export const Report = z.object({
   }),
   dimensions: Dimensions,
   sections: z.array(MergedSection),
+  // True when the page likely didn't fully render: below-fold sections may be
+  // missing or cut — treat framing as low-confidence.
+  incompleteCapture: z.boolean().default(false),
   disclaimer: z.string(),
 });
 

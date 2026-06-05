@@ -48,6 +48,7 @@ export interface BuildReportInput {
   technical_metrics: TechnicalMetrics;
   content: ContentAnalysisT;
   uiux: UIUXAnalysisT;
+  incompleteCapture?: boolean;
 }
 
 export interface BuildReportFromSectionsInput {
@@ -61,6 +62,7 @@ export interface BuildReportFromSectionsInput {
   technical_metrics: TechnicalMetrics;
   domSections: DomSection[];
   analysis: SectionsAnalysisT;
+  incompleteCapture: boolean;
 }
 
 /** Builds the report from DOM-driven sections: regions come from the DOM section
@@ -103,6 +105,7 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
     },
     dimensions: input.analysis.dimensions,
     sections,
+    incompleteCapture: input.incompleteCapture,
     disclaimer: DISCLAIMER,
   };
 }
@@ -129,6 +132,7 @@ export function buildReport(input: BuildReportInput): ReportT {
       navigation: input.uiux.navigation,
     },
     sections: mergeSections(input.content.sections, input.uiux.sections),
+    incompleteCapture: input.incompleteCapture ?? false,
     disclaimer: DISCLAIMER,
   };
 }

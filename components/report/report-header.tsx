@@ -11,6 +11,12 @@ export function ReportHeader({ report }: { report: ReportT }) {
       <a href={report.url} target="_blank" rel="noreferrer" className="text-sm text-blue-600 hover:underline">
         {report.url}
       </a>
+      {report.incompleteCapture && (
+        <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          ⚠ Incomplete capture — the page likely didn&apos;t fully load, so some sections may be missing or cut off.
+          Treat the section framing as low-confidence and re-run if needed.
+        </div>
+      )}
       {report.screenshotUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- external Firecrawl CDN screenshot, not a static asset
         <img

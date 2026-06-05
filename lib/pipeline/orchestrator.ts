@@ -98,6 +98,7 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
         technical_metrics: metrics,
         domSections,
         analysis,
+        incompleteCapture: scraped.incompleteCapture,
       });
       logStep(store.jobId, 'sections', 'done', { durationMs: Date.now() - secStart, sections: domSections.length });
     } else {
@@ -120,6 +121,7 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
         technical_metrics: metrics,
         content: results[0].value,
         uiux: results[1].value,
+        incompleteCapture: scraped.incompleteCapture,
       });
       logStep(store.jobId, 'sections', 'fallback-done', { durationMs: Date.now() - secStart });
     }
