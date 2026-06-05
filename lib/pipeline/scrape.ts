@@ -1,10 +1,29 @@
 import Firecrawl from '@mendable/firecrawl-js';
+import sharp from 'sharp';
 import { env } from '@/lib/env';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 import { readPngDimensions } from './png';
 
 const SCRAPE_TIMEOUT_MS = 30_000;
+// Anthropic vision rejects images whose width or height exceeds 8000px. Full-page
+// screenshots of long landing pages routinely exceed that, so we downscale the
+// vision-bound buffer to fit. The aspect ratio is preserved, so section regions
+// (normalized fractions) still map correctly onto the full-res CDN image used for display.
+const MAX_VISION_EDGE = 7800;
+
+async function capForVision(buf: Buffer): Promise<Buffer> {
+  try {
+    const meta = await sharp(buf).metadata();
+    if ((meta.height ?? 0) <= MAX_VISION_EDGE && (meta.width ?? 0) <= MAX_VISION_EDGE) return buf;
+    return await sharp(buf)
+      .resize({ width: MAX_VISION_EDGE, height: MAX_VISION_EDGE, fit: 'inside', withoutEnlargement: true })
+      .png()
+      .toBuffer();
+  } catch {
+    return buf;
+  }
+}
 
 interface ScrapeMeta {
   title?: string | null;
@@ -101,7 +120,8 @@ async function postProcess(
   if (!result.screenshotUrl) {
     throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
   }
-  const screenshot = await fetchScreenshot(result.screenshotUrl);
+  const original = await fetchScreenshot(result.screenshotUrl);
+  const screenshot = await capForVision(original);
   const { width, height } = readPngDimensions(screenshot);
   return {
     screenshot,
