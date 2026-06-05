@@ -5,6 +5,7 @@ export interface DomSection {
   top: number;
   bottom: number;
   snippet: string;
+  text: string;
   tag: string;
 }
 
@@ -46,10 +47,11 @@ export function buildSections(blocks: DomBlockT[], opts?: { minHeight?: number }
     top: i === 0 ? 0 : b.top,
     bottom: i < dedup.length - 1 ? dedup[i + 1].top : b.bottom,
     snippet: b.snippet,
+    text: b.text ?? '',
     tag: b.tag,
   }));
 
-  const merged: { top: number; bottom: number; snippet: string; tag: string }[] = [];
+  const merged: { top: number; bottom: number; snippet: string; text: string; tag: string }[] = [];
   for (const s of tiled) {
     if (s.bottom - s.top <= 0) continue;
     const prev = merged[merged.length - 1];

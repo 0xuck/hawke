@@ -3,7 +3,7 @@ import { deriveRegion, applyMethods, resolveLiveRegion, pixelBandToRegion } from
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 const b = (index: number, top: number, bottom: number): DomBlockT => ({
-  index, tag: 'section', id: '', className: '', role: '', snippet: '', top, bottom,
+  index, tag: 'section', id: '', className: '', role: '', snippet: '', text: '', top, bottom,
 });
 
 const blocks: DomBlockT[] = [b(0, 0, 0.2), b(1, 0.2, 0.5), b(2, 0.5, 0.9), b(3, 0.9, 1)];

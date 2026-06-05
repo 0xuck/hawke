@@ -10,6 +10,8 @@ export const DomBlock = z.object({
   className: z.string(),
   role: z.string(),
   snippet: z.string(),
+  // Longer innerText excerpt for content scoring (back-compat: defaults to '').
+  text: z.string().default(''),
   top: z.number(),
   bottom: z.number(),
 });

@@ -3,7 +3,7 @@ import { buildSections } from './sections';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 const blk = (top: number, bottom: number, snippet = 's', tag = 'section'): DomBlockT => ({
-  index: 0, tag, id: '', className: '', role: '', snippet, top, bottom,
+  index: 0, tag, id: '', className: '', role: '', snippet, text: snippet, top, bottom,
 });
 
 describe('buildSections', () => {
@@ -13,7 +13,7 @@ describe('buildSections', () => {
 
   it('keeps a single block and snaps its top to 0', () => {
     expect(buildSections([blk(0.1, 0.9, 'hero')])).toEqual([
-      { index: 0, top: 0, bottom: 0.9, snippet: 'hero', tag: 'section' },
+      { index: 0, top: 0, bottom: 0.9, snippet: 'hero', text: 'hero', tag: 'section' },
     ]);
   });
 

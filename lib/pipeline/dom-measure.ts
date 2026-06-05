@@ -39,6 +39,7 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
       className: (typeof el.className === 'string' ? el.className : '').slice(0, 80),
       role: el.getAttribute('role') || '',
       snippet: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
+      text: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 600),
       topPx: topPx,
       botPx: botPx,
     });
@@ -54,7 +55,7 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
   const realBlocks = raw.filter((b) => (b.botPx - b.topPx) < maxBot * 0.5);
   const contentH = (realBlocks.length ? Math.max.apply(null, realBlocks.map((b) => b.botPx)) : maxBot) || scrollH;
   let out = raw.map((b) => ({
-    tag: b.tag, id: b.id, className: b.className, role: b.role, snippet: b.snippet,
+    tag: b.tag, id: b.id, className: b.className, role: b.role, snippet: b.snippet, text: b.text,
     top: Math.max(0, Math.min(1, b.topPx / contentH)),
     bottom: Math.max(0, Math.min(1, b.botPx / contentH)),
   }));

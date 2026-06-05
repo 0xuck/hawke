@@ -13,8 +13,8 @@ const calibration: CalibrationT = {
 };
 
 const blocks: DomBlockT[] = [
-  { index: 0, tag: 'header', id: 'top', className: 'nav bar', role: '', snippet: 'Logo', top: 0, bottom: 0.1 },
-  { index: 1, tag: 'section', id: '', className: '', role: '', snippet: 'Hero copy', top: 0.1, bottom: 0.5 },
+  { index: 0, tag: 'header', id: 'top', className: 'nav bar', role: '', snippet: 'Logo', text: 'Logo', top: 0, bottom: 0.1 },
+  { index: 1, tag: 'section', id: '', className: '', role: '', snippet: 'Hero copy', text: 'Hero copy', top: 0.1, bottom: 0.5 },
 ];
 
 describe('buildUIUXUserText', () => {
