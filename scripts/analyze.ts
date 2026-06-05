@@ -31,16 +31,12 @@ async function main() {
   const { width: shotW, height: shotH } = readPngDimensions(screenshot);
   // Reload experiment inputs persisted at scrape time (so re-runs use real geometry).
   const domBlocks = await readJsonOr(path.join(dir, '01-scrape', 'dom-blocks.json'), []);
-  const actionSS = await readJsonOr(path.join(dir, '01-scrape', 'action-screenshot.json'), { url: '', width: 0, height: 0 });
   const scraped: ScrapedPage = {
     screenshot,
     screenshotUrl: '',
     screenshotWidth: shotW,
     screenshotHeight: shotH,
     domBlocks,
-    actionScreenshotUrl: actionSS.url ?? '',
-    actionScreenshotWidth: actionSS.width ?? 0,
-    actionScreenshotHeight: actionSS.height ?? 0,
     rawHtml,
     metadata: {
       title: meta.title ?? '',

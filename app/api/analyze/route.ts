@@ -3,7 +3,7 @@ import { encodeSseBytes } from '@/lib/sse';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300;
+export const maxDuration = 180;
 
 interface Body { url?: string; }
 

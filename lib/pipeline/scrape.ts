@@ -7,10 +7,8 @@ import { readPngDimensions } from './png';
 import { SECTION_MEASURE_SCRIPT, readDomBlocksFromActions } from './dom-measure';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
-// Higher than the original 30s: we now run executeJavascript + a second full-page
-// screenshot action. Very long pages (e.g. stripe.com) need a generous budget to
-// render and stitch two full-page captures.
-const SCRAPE_TIMEOUT_MS = 110_000;
+// One full-page screenshot (format) + a cheap executeJavascript measurement action.
+const SCRAPE_TIMEOUT_MS = 45_000;
 // Anthropic vision rejects images whose width or height exceeds 8000px. Full-page
 // screenshots of long landing pages routinely exceed that, so we downscale the
 // vision-bound buffer to fit. The aspect ratio is preserved, so section regions
@@ -42,13 +40,8 @@ export interface ScrapedPage {
   screenshotUrl: string;
   screenshotWidth: number;
   screenshotHeight: number;
-  // EXPERIMENTAL (section-boundary harness): DOM-measured section blocks and a
-  // second full-page screenshot captured via a `screenshot` action AFTER the JS
-  // measurement, so geometry and that screenshot share the same final layout.
+  // EXPERIMENTAL (section-boundary harness): DOM-measured section blocks.
   domBlocks: DomBlockT[];
-  actionScreenshotUrl: string;
-  actionScreenshotWidth: number;
-  actionScreenshotHeight: number;
   rawHtml: string;
   metadata: {
     title: string;
@@ -79,27 +72,22 @@ async function firecrawlScrape(
   url: string,
   waitForMs: number,
   signal?: AbortSignal,
-): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; actionScreenshotUrl: string }> {
+): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[] }> {
   try {
     const doc = await client().scrape(url, {
       formats: ['html', { type: 'screenshot', fullPage: true }],
-      actions: [
-        { type: 'executeJavascript', script: SECTION_MEASURE_SCRIPT },
-        { type: 'screenshot', fullPage: true },
-      ],
+      actions: [{ type: 'executeJavascript', script: SECTION_MEASURE_SCRIPT }],
       waitFor: waitForMs,
       timeout: SCRAPE_TIMEOUT_MS,
     });
     if (signal?.aborted) throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
     const meta = (doc.metadata ?? {}) as ScrapeMeta;
-    const actionScreenshots = (doc.actions as { screenshots?: string[] } | undefined)?.screenshots;
     return {
       html: doc.html ?? '',
       screenshotUrl: doc.screenshot ?? '',
       metadata: meta,
       statusCode: meta.statusCode ?? 200,
       domBlocks: readDomBlocksFromActions(doc.actions),
-      actionScreenshotUrl: actionScreenshots?.[0] ?? '',
     };
   } catch (e) {
     if (e instanceof PipelineError) throw e;
@@ -119,7 +107,7 @@ async function firecrawlScrape(
 
 async function postProcess(
   url: string,
-  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; actionScreenshotUrl: string },
+  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[] },
   allowRetry: boolean,
   signal?: AbortSignal,
 ): Promise<ScrapedPage> {
@@ -143,30 +131,12 @@ async function postProcess(
   const screenshot = await capForVision(original);
   const { width, height } = readPngDimensions(screenshot);
 
-  // Action screenshot is display-only for the comparison harness: fetch it just to
-  // read its pixel dimensions (for the crop aspect ratio). Tolerate any failure.
-  let actionScreenshotWidth = 0;
-  let actionScreenshotHeight = 0;
-  if (result.actionScreenshotUrl) {
-    try {
-      const actionBuf = await fetchScreenshot(result.actionScreenshotUrl);
-      const dims = readPngDimensions(actionBuf);
-      actionScreenshotWidth = dims.width;
-      actionScreenshotHeight = dims.height;
-    } catch {
-      // display-only; ignore
-    }
-  }
-
   return {
     screenshot,
     screenshotUrl: result.screenshotUrl,
     screenshotWidth: width,
     screenshotHeight: height,
     domBlocks: result.domBlocks,
-    actionScreenshotUrl: result.actionScreenshotUrl,
-    actionScreenshotWidth,
-    actionScreenshotHeight,
     rawHtml: result.html,
     metadata: {
       title: result.metadata?.title ?? '',

@@ -96,9 +96,6 @@ export async function runUIUX(
     formatScreenshotUrl: scraped.screenshotUrl,
     formatW: scraped.screenshotWidth,
     formatH: scraped.screenshotHeight,
-    actionScreenshotUrl: scraped.actionScreenshotUrl,
-    actionW: scraped.actionScreenshotWidth,
-    actionH: scraped.actionScreenshotHeight,
     sections: methods,
   });
   response.sections = response.sections.map((s, i) => ({ ...s, region: resolveLiveRegion(methods[i]) }));

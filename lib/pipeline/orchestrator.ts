@@ -8,7 +8,7 @@ import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/er
 import type { SseEvent } from '@/lib/sse';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
 
-const PIPELINE_TIMEOUT_MS = 260_000;
+const PIPELINE_TIMEOUT_MS = 150_000;
 
 function logStep(jobId: string, step: string, status: string, extra: Record<string, unknown> = {}) {
   const parts = [`[${new Date().toTimeString().slice(0, 8)}]`, `job=${jobId}`, `step=${step}`, `status=${status}`];

@@ -56,9 +56,6 @@ export class JobStore {
       metadata: unknown;
       // EXPERIMENTAL (section-boundary harness)
       domBlocks?: unknown;
-      actionScreenshotUrl?: string;
-      actionScreenshotWidth?: number;
-      actionScreenshotHeight?: number;
     },
     strippedHtml: string,
   ): Promise<void> {
@@ -69,20 +66,6 @@ export class JobStore {
     await fs.writeFile(path.join(dir, 'metadata.json'), JSON.stringify(scraped.metadata, null, 2));
     if (scraped.domBlocks !== undefined) {
       await fs.writeFile(path.join(dir, 'dom-blocks.json'), JSON.stringify(scraped.domBlocks, null, 2));
-    }
-    if (scraped.actionScreenshotUrl !== undefined) {
-      await fs.writeFile(
-        path.join(dir, 'action-screenshot.json'),
-        JSON.stringify(
-          {
-            url: scraped.actionScreenshotUrl,
-            width: scraped.actionScreenshotWidth ?? 0,
-            height: scraped.actionScreenshotHeight ?? 0,
-          },
-          null,
-          2,
-        ),
-      );
     }
   }
 

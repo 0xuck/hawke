@@ -49,28 +49,15 @@ describe('JobStore', () => {
     }
   });
 
-  it('writeScrape persists dom-blocks.json and action-screenshot.json', async () => {
+  it('writeScrape persists dom-blocks.json', async () => {
     const store = await JobStore.init('https://example.com');
     createdDirs.push(store.rootDir);
     const blocks = [{ index: 0, tag: 'section', id: '', className: '', role: '', snippet: 'hi', top: 0, bottom: 0.4 }];
     await store.writeScrape(
-      {
-        screenshot: Buffer.from('x'),
-        rawHtml: '<html></html>',
-        metadata: { title: 't' },
-        domBlocks: blocks,
-        actionScreenshotUrl: 'https://cdn/a.png',
-        actionScreenshotWidth: 1200,
-        actionScreenshotHeight: 9000,
-      },
+      { screenshot: Buffer.from('x'), rawHtml: '<html></html>', metadata: { title: 't' }, domBlocks: blocks },
       '',
     );
     const dir = path.join(store.rootDir, '01-scrape');
     expect(JSON.parse(await fs.readFile(path.join(dir, 'dom-blocks.json'), 'utf-8'))).toEqual(blocks);
-    expect(JSON.parse(await fs.readFile(path.join(dir, 'action-screenshot.json'), 'utf-8'))).toEqual({
-      url: 'https://cdn/a.png',
-      width: 1200,
-      height: 9000,
-    });
   });
 });
