@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveRegion, applyMethods, resolveLiveRegion } from './segment';
+import { deriveRegion, applyMethods, resolveLiveRegion, pixelBandToRegion } from './segment';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 const b = (index: number, top: number, bottom: number): DomBlockT => ({
@@ -36,27 +36,44 @@ describe('deriveRegion', () => {
   });
 });
 
+describe('pixelBandToRegion', () => {
+  it('normalizes a pixel band by page height', () => {
+    expect(pixelBandToRegion(0, 950, 9500)).toEqual({ top: 0, bottom: 0.1 });
+  });
+  it('clamps out-of-range pixels', () => {
+    expect(pixelBandToRegion(-100, 19000, 9500)).toEqual({ top: 0, bottom: 1 });
+  });
+  it('returns null for null inputs, zero height, or reversed band', () => {
+    expect(pixelBandToRegion(null, 950, 9500)).toBeNull();
+    expect(pixelBandToRegion(0, 950, 0)).toBeNull();
+    expect(pixelBandToRegion(950, 100, 9500)).toBeNull();
+  });
+});
+
 describe('applyMethods', () => {
-  it('derives geometry region and carries vision estimate per section', () => {
+  it('derives geometry, vision, and pixel-band regions per section', () => {
     const out = applyMethods(
-      [{ name: 'Hero', block_start: 0, block_end: 0, region: { top: 0.01, bottom: 0.18 } }],
+      [{ name: 'Hero', block_start: 0, block_end: 0, region: { top: 0.01, bottom: 0.18 }, pixel_start: 0, pixel_end: 1900 }],
       blocks,
+      19000,
     );
     expect(out[0].regionGeometry).toEqual({ top: 0, bottom: 0.2 });
     expect(out[0].regionVision).toEqual({ top: 0.01, bottom: 0.18 });
+    expect(out[0].regionPixel).toEqual({ top: 0, bottom: 0.1 });
   });
 
   it('leaves geometry null when indices are bad, keeping vision', () => {
-    const out = applyMethods([{ name: 'X', block_start: 9, block_end: 9, region: { top: 0.4, bottom: 0.6 } }], blocks);
+    const out = applyMethods([{ name: 'X', block_start: 9, block_end: 9, region: { top: 0.4, bottom: 0.6 } }], blocks, 1000);
     expect(out[0].regionGeometry).toBeNull();
     expect(out[0].regionVision).toEqual({ top: 0.4, bottom: 0.6 });
+    expect(out[0].regionPixel).toBeNull();
   });
 });
 
 describe('resolveLiveRegion', () => {
   it('prefers geometry, falls back to vision, then null', () => {
-    expect(resolveLiveRegion({ name: 'a', block_start: 0, block_end: 0, regionGeometry: { top: 0, bottom: 0.2 }, regionVision: { top: 0.1, bottom: 0.3 } })).toEqual({ top: 0, bottom: 0.2 });
-    expect(resolveLiveRegion({ name: 'b', block_start: null, block_end: null, regionGeometry: null, regionVision: { top: 0.1, bottom: 0.3 } })).toEqual({ top: 0.1, bottom: 0.3 });
-    expect(resolveLiveRegion({ name: 'c', block_start: null, block_end: null, regionGeometry: null, regionVision: null })).toBeNull();
+    expect(resolveLiveRegion({ name: 'a', block_start: 0, block_end: 0, regionGeometry: { top: 0, bottom: 0.2 }, regionVision: { top: 0.1, bottom: 0.3 }, regionPixel: null })).toEqual({ top: 0, bottom: 0.2 });
+    expect(resolveLiveRegion({ name: 'b', block_start: null, block_end: null, regionGeometry: null, regionVision: { top: 0.1, bottom: 0.3 }, regionPixel: null })).toEqual({ top: 0.1, bottom: 0.3 });
+    expect(resolveLiveRegion({ name: 'c', block_start: null, block_end: null, regionGeometry: null, regionVision: null, regionPixel: null })).toBeNull();
   });
 });

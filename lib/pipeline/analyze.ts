@@ -79,7 +79,7 @@ export async function runUIUX(
   store: JobStore,
   signal?: AbortSignal,
 ): Promise<UIUXAnalysisT> {
-  const userText = buildUIUXUserText(calibration, scraped.domBlocks);
+  const userText = buildUIUXUserText(calibration, scraped.domBlocks, scraped.screenshotHeight);
   const response = await callClaude({
     system: UIUX_SYSTEM,
     userText,
@@ -91,7 +91,7 @@ export async function runUIUX(
 
   // EXPERIMENTAL (section-boundary harness): compute all 3 methods' regions, persist a
   // comparison sidecar, and set the LIVE region via the fallback ladder (geometry → vision).
-  const methods = applyMethods(response.sections, scraped.domBlocks);
+  const methods = applyMethods(response.sections, scraped.domBlocks, scraped.screenshotHeight);
   await store.writeExperiment({
     formatScreenshotUrl: scraped.screenshotUrl,
     formatW: scraped.screenshotWidth,

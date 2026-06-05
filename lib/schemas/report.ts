@@ -53,6 +53,9 @@ export const UIUXSectionScore = z.object({
   // `region` above is kept as the visual fallback estimate.
   block_start: z.number().int().nullish(),
   block_end: z.number().int().nullish(),
+  // EXPERIMENTAL (M4): Claude's absolute pixel band in the full-page screenshot.
+  pixel_start: z.number().nullish(),
+  pixel_end: z.number().nullish(),
 });
 
 export const UIUXAnalysis = z.object({

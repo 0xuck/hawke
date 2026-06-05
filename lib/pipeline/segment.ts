@@ -31,6 +31,8 @@ export interface MethodInputSection {
   region?: RegionT | null;
   block_start?: number | null;
   block_end?: number | null;
+  pixel_start?: number | null;
+  pixel_end?: number | null;
 }
 
 export interface SectionMethods {
@@ -39,16 +41,32 @@ export interface SectionMethods {
   block_end: number | null;
   regionGeometry: RegionT | null;
   regionVision: RegionT | null;
+  regionPixel: RegionT | null;
 }
 
-/** Computes both region sources (geometry from blocks, Claude's visual estimate) per section. */
-export function applyMethods(sections: MethodInputSection[], blocks: DomBlockT[]): SectionMethods[] {
+/** Normalizes Claude's absolute pixel band (0..pageHeightPx) into a 0..1 fraction region. */
+export function pixelBandToRegion(
+  start: number | null | undefined,
+  end: number | null | undefined,
+  pageHeightPx: number,
+): RegionT | null {
+  if (start == null || end == null || !(pageHeightPx > 0)) return null;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  const top = clamp(start / pageHeightPx);
+  const bottom = clamp(end / pageHeightPx);
+  if (!(top < bottom)) return null;
+  return { top, bottom };
+}
+
+/** Computes all region sources (geometry, vision fraction, pixel band) per section. */
+export function applyMethods(sections: MethodInputSection[], blocks: DomBlockT[], pageHeightPx: number): SectionMethods[] {
   return sections.map((s) => ({
     name: s.name,
     block_start: s.block_start ?? null,
     block_end: s.block_end ?? null,
     regionGeometry: deriveRegion(blocks, s.block_start ?? null, s.block_end ?? null),
     regionVision: s.region ?? null,
+    regionPixel: pixelBandToRegion(s.pixel_start, s.pixel_end, pageHeightPx),
   }));
 }
 

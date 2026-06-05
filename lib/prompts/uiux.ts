@@ -37,13 +37,18 @@ Your task:
    Only if you truly cannot localize a section at all, set block indices and region
    to null. When NO block list is provided, rely on "region" only (block indices null).
 
+   ALSO ALWAYS return "pixel_start" and "pixel_end": the section's absolute vertical
+   extent in PIXELS within the full-page screenshot, where the page is the stated
+   height in pixels (0 = top, the stated height = bottom; pixel_start < pixel_end).
+
 3. Surface 3-7 visual findings tagged: critical | important | improvement.
 
 Output strict JSON per the schema. All scores are integers 1-10.`;
 
-export function buildUIUXUserText(calibration: CalibrationT, blocks: DomBlockT[] = []): string {
+export function buildUIUXUserText(calibration: CalibrationT, blocks: DomBlockT[] = [], pageHeightPx = 0): string {
+  const heightLine = pageHeightPx > 0 ? `\n\nThe full-page screenshot is ${pageHeightPx} pixels tall.` : '';
   const base = `Calibration:
-${JSON.stringify(calibration, null, 2)}`;
+${JSON.stringify(calibration, null, 2)}${heightLine}`;
   if (blocks.length === 0) return base;
   const list = blocks
     .map((b) => {
