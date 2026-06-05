@@ -5,7 +5,7 @@ import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 import { readPngDimensions } from './png';
 import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
-import { isLikelyIncomplete } from './capture-guard';
+import { isLikelyIncomplete, isTruncatedCapture } from './capture-guard';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 // One full-page screenshot (format) + a cheap executeJavascript measurement action.
@@ -154,10 +154,10 @@ async function postProcess(
     throw new PipelineError(ErrorCode.LOGIN_WALL, USER_MESSAGES[ErrorCode.LOGIN_WALL], 'scrape', false);
   }
   const sparse = result.html.length < MIN_HTML_LENGTH;
-  const incomplete = isLikelyIncomplete(result.contentPx);
-  // Retry once with a longer wait when the HTML is sparse OR the page rendered too
+  const domShort = isLikelyIncomplete(result.contentPx);
+  // Retry once with a longer wait when the HTML is sparse OR the DOM rendered too
   // short (dynamic/lazy content not yet loaded). The longer wait gives it time.
-  if ((sparse || incomplete) && allowRetry) {
+  if ((sparse || domShort) && allowRetry) {
     const retried = await firecrawlScrape(url, RETRY_WAIT_MS, signal);
     return await postProcess(url, retried, /* allowRetry */ false, signal);
   }
@@ -168,6 +168,16 @@ async function postProcess(
     throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
   }
   const original = await fetchScreenshot(result.screenshotUrl);
+
+  // The screenshot can be truncated (Firecrawl captured fewer pixels than the DOM's
+  // real content). Retry once with a longer wait; if still truncated, flag the result.
+  const origDims = readPngDimensions(original);
+  const truncated = isTruncatedCapture(origDims.height, origDims.width, result.vw, result.contentPx);
+  if (truncated && allowRetry) {
+    const retried = await firecrawlScrape(url, RETRY_WAIT_MS, signal);
+    return await postProcess(url, retried, /* allowRetry */ false, signal);
+  }
+
   const contentCapped = await capContentHeight(original, result.vw, result.contentPx);
   const screenshot = await capForVision(contentCapped);
   const { width, height } = readPngDimensions(screenshot);
@@ -178,7 +188,7 @@ async function postProcess(
     screenshotWidth: width,
     screenshotHeight: height,
     domBlocks: result.domBlocks,
-    incompleteCapture: incomplete,
+    incompleteCapture: domShort || truncated,
     rawHtml: result.html,
     metadata: {
       title: result.metadata?.title ?? '',
