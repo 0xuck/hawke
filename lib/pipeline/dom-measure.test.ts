@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECTION_MEASURE_SCRIPT, readDomBlocksFromActions } from './dom-measure';
+import { SECTION_MEASURE_SCRIPT, readDomBlocksFromActions, readMeasureResult } from './dom-measure';
 
 const validBlocks = [
   { index: 0, tag: 'header', id: '', className: 'nav', role: '', snippet: 'Logo', top: 0, bottom: 0.1 },
@@ -22,6 +22,26 @@ describe('readDomBlocksFromActions', () => {
 
   it('returns [] when the returned value is malformed', () => {
     expect(readDomBlocksFromActions({ javascriptReturns: [{ type: 'string', value: 'oops' }] })).toEqual([]);
+  });
+});
+
+describe('readMeasureResult', () => {
+  it('reads the { vw, contentPx, blocks } shape', () => {
+    const out = readMeasureResult({ javascriptReturns: [{ value: { vw: 1920, contentPx: 7000, blocks: validBlocks } }] });
+    expect(out.vw).toBe(1920);
+    expect(out.contentPx).toBe(7000);
+    expect(out.blocks.length).toBe(2);
+  });
+
+  it('falls back to a bare blocks array with zeroed meta', () => {
+    const out = readMeasureResult({ javascriptReturns: [{ value: validBlocks }] });
+    expect(out.blocks.length).toBe(2);
+    expect(out.vw).toBe(0);
+    expect(out.contentPx).toBe(0);
+  });
+
+  it('returns safe defaults on miss', () => {
+    expect(readMeasureResult(undefined)).toEqual({ blocks: [], vw: 0, contentPx: 0 });
   });
 });
 

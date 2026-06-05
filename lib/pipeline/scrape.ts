@@ -4,7 +4,7 @@ import { env } from '@/lib/env';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 import { readPngDimensions } from './png';
-import { SECTION_MEASURE_SCRIPT, readDomBlocksFromActions } from './dom-measure';
+import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 // One full-page screenshot (format) + a cheap executeJavascript measurement action.
@@ -14,6 +14,31 @@ const SCRAPE_TIMEOUT_MS = 45_000;
 // vision-bound buffer to fit. The aspect ratio is preserved, so section regions
 // (normalized fractions) still map correctly onto the full-res CDN image used for display.
 const MAX_VISION_EDGE = 7800;
+
+/**
+ * Some pages report a `scrollHeight` far larger than their visible content (an
+ * oversized/off-screen element), and Firecrawl's fullPage capture then returns a
+ * gigantic mostly-empty screenshot (e.g. 1920×99840) that downscales to an unusable
+ * sliver and breaks fraction↔screenshot alignment. When the measured real content
+ * height (CSS px, scaled to screenshot px) is much shorter than the capture, crop
+ * the screenshot down to the real content so it matches the DOM-measured fractions.
+ */
+async function capContentHeight(buf: Buffer, vw: number, contentPx: number): Promise<Buffer> {
+  if (!(vw > 0) || !(contentPx > 0)) return buf;
+  try {
+    const meta = await sharp(buf).metadata();
+    const w = meta.width ?? 0;
+    const h = meta.height ?? 0;
+    if (w <= 0 || h <= 0) return buf;
+    const target = Math.round(contentPx * (w / vw));
+    if (target >= 200 && target < h && h > target * 1.3) {
+      return await sharp(buf).extract({ left: 0, top: 0, width: w, height: target }).png().toBuffer();
+    }
+    return buf;
+  } catch {
+    return buf;
+  }
+}
 
 async function capForVision(buf: Buffer): Promise<Buffer> {
   try {
@@ -72,7 +97,7 @@ async function firecrawlScrape(
   url: string,
   waitForMs: number,
   signal?: AbortSignal,
-): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[] }> {
+): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; vw: number; contentPx: number }> {
   try {
     const doc = await client().scrape(url, {
       formats: ['html', { type: 'screenshot', fullPage: true }],
@@ -82,12 +107,15 @@ async function firecrawlScrape(
     });
     if (signal?.aborted) throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
     const meta = (doc.metadata ?? {}) as ScrapeMeta;
+    const measure = readMeasureResult(doc.actions);
     return {
       html: doc.html ?? '',
       screenshotUrl: doc.screenshot ?? '',
       metadata: meta,
       statusCode: meta.statusCode ?? 200,
-      domBlocks: readDomBlocksFromActions(doc.actions),
+      domBlocks: measure.blocks,
+      vw: measure.vw,
+      contentPx: measure.contentPx,
     };
   } catch (e) {
     if (e instanceof PipelineError) throw e;
@@ -107,7 +135,7 @@ async function firecrawlScrape(
 
 async function postProcess(
   url: string,
-  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[] },
+  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; vw: number; contentPx: number },
   allowRetry: boolean,
   signal?: AbortSignal,
 ): Promise<ScrapedPage> {
@@ -128,7 +156,8 @@ async function postProcess(
     throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Firecrawl returned no screenshot.', 'scrape', true);
   }
   const original = await fetchScreenshot(result.screenshotUrl);
-  const screenshot = await capForVision(original);
+  const contentCapped = await capContentHeight(original, result.vw, result.contentPx);
+  const screenshot = await capForVision(contentCapped);
   const { width, height } = readPngDimensions(screenshot);
 
   return {

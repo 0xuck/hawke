@@ -105,8 +105,8 @@ export default function ComparePage() {
           </div>
 
           <section>
-            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-neutral-500">Boundary overlay (format SS)</h2>
-            <Overlay url={data.formatScreenshotUrl} lines={overlayLines} />
+            <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-neutral-500">Boundary overlay (content-capped SS)</h2>
+            <Overlay url={`/api/section-image?job=${encodeURIComponent(job)}&method=full`} lines={overlayLines} />
           </section>
 
           <section>

@@ -12,10 +12,17 @@ export async function GET(req: Request) {
   const job = searchParams.get('job') ?? '';
   const method = searchParams.get('method') ?? '';
   const i = searchParams.get('i') ?? '';
-  if (!/^[A-Za-z0-9._-]+$/.test(job) || !METHODS.has(method) || !/^\d+$/.test(i)) {
+  if (!/^[A-Za-z0-9._-]+$/.test(job)) {
     return new Response('bad request', { status: 400 });
   }
-  const file = path.join(process.cwd(), 'data', 'jobs', job, 'crops', `${method}-${i}.png`);
+  // `full` serves the content-capped full screenshot used as the crop source.
+  const file =
+    method === 'full'
+      ? path.join(process.cwd(), 'data', 'jobs', job, '01-scrape', 'screenshot.png')
+      : path.join(process.cwd(), 'data', 'jobs', job, 'crops', `${method}-${i}.png`);
+  if (method !== 'full' && (!METHODS.has(method) || !/^\d+$/.test(i))) {
+    return new Response('bad request', { status: 400 });
+  }
   try {
     const buf = await fs.readFile(file);
     return new Response(new Uint8Array(buf), {

@@ -66,20 +66,47 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
     if (last && Math.abs(last.top - b.top) < 0.005 && Math.abs(last.bottom - b.bottom) < 0.005) continue;
     deduped.push(b);
   }
-  return deduped.slice(0, 40).map((b, i) => ({ index: i, ...b }));
+  const blocks = deduped.slice(0, 40).map((b, i) => ({ index: i, ...b }));
+  // Also report the CSS viewport width and the real content height (px). The caller
+  // uses these to detect/repair a screenshot that captured a polluted scrollHeight
+  // (much taller than the real content) rather than the visible content.
+  return { vw: window.innerWidth || 0, contentPx: contentH, blocks: blocks };
 })()`;
 
 interface ActionsShape {
   javascriptReturns?: { type?: string; value?: unknown }[];
 }
 
-/**
- * Pulls the measurement script's return value out of a Firecrawl Document's
- * `actions` field and validates it. Returns [] on any miss so block geometry is
- * always an enhancement, never a hard dependency.
- */
-export function readDomBlocksFromActions(actions: unknown): DomBlockT[] {
+export interface MeasureResult {
+  blocks: DomBlockT[];
+  vw: number;
+  contentPx: number;
+}
+
+function jsReturnValue(actions: unknown): unknown {
   const a = actions as ActionsShape | null | undefined;
-  const value = a?.javascriptReturns?.[0]?.value;
-  return parseDomBlocks(value);
+  return a?.javascriptReturns?.[0]?.value;
+}
+
+/**
+ * Reads the measurement script's result. Accepts both the current
+ * `{ vw, contentPx, blocks }` shape and a bare blocks array (back-compat).
+ * Always returns safe defaults so geometry is an enhancement, never a hard dep.
+ */
+export function readMeasureResult(actions: unknown): MeasureResult {
+  const value = jsReturnValue(actions);
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const v = value as { vw?: unknown; contentPx?: unknown; blocks?: unknown };
+    return {
+      blocks: parseDomBlocks(v.blocks),
+      vw: typeof v.vw === 'number' ? v.vw : 0,
+      contentPx: typeof v.contentPx === 'number' ? v.contentPx : 0,
+    };
+  }
+  return { blocks: parseDomBlocks(value), vw: 0, contentPx: 0 };
+}
+
+/** Convenience: just the blocks from the measurement result. */
+export function readDomBlocksFromActions(actions: unknown): DomBlockT[] {
+  return readMeasureResult(actions).blocks;
 }
