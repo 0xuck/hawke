@@ -27,7 +27,7 @@ function SectionScreenshot({ url, width, height, region }: {
         style={{
           width: '100%',
           paddingTop,
-          backgroundImage: `url(${url})`,
+          backgroundImage: `url("${url}")`,
           backgroundSize: '100% auto',
           backgroundRepeat: 'no-repeat',
           backgroundPosition: `0 ${backgroundPositionY}`,
