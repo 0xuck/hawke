@@ -9,17 +9,46 @@ const GOTO_TIMEOUT_MS = 70_000;
 /** Step-scroll to trigger lazy-load, then settle at top. Bounded so a polluted
  * (huge) scrollHeight can't make this run forever. Playwright's fullPage screenshot
  * still captures the whole page; this only nudges dynamic content to load. */
-async function autoScroll(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const step = Math.max(300, window.innerHeight);
-    const maxSteps = 60;
+/** Make CSS animations/transitions effectively instant so scroll-reveal effects snap
+ * to their final (visible) state the moment they're triggered, instead of being caught
+ * mid-fade by the screenshot. */
+async function disableAnimations(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: `*, *::before, *::after {
+      animation-duration: 0.001s !important;
+      animation-delay: 0s !important;
+      transition-duration: 0.001s !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }`,
+  }).catch(() => {});
+}
+
+/** Scroll through the whole page slowly, waiting at each step so scroll-reveal
+ * IntersectionObservers fire and lazy content loads, then settle back at top. */
+async function autoScroll(page: Page, stepWaitMs = 600): Promise<void> {
+  await page.evaluate(async (waitMs) => {
+    const step = Math.max(300, Math.round(window.innerHeight * 0.9));
+    const maxSteps = 80;
     for (let i = 0; i < maxSteps; i++) {
       window.scrollBy(0, step);
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, waitMs));
       const h = document.documentElement.scrollHeight;
       if (window.scrollY + window.innerHeight >= h - 2) break;
     }
     window.scrollTo(0, 0);
+  }, stepWaitMs);
+  // After reveals fired, force any element still left hidden by a reveal animation visible.
+  await page.evaluate(() => {
+    document.querySelectorAll('body *').forEach((el) => {
+      const e = el as HTMLElement;
+      const cs = getComputedStyle(e);
+      if (parseFloat(cs.opacity) < 0.99 && e.offsetWidth > 0 && e.offsetHeight > 0) {
+        e.style.opacity = '1';
+        e.style.transform = 'none';
+        e.style.visibility = 'visible';
+      }
+    });
   });
 }
 
@@ -62,6 +91,9 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
       throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
     }
 
+    // Make scroll-reveal effects snap to their final state instead of being caught
+    // mid-fade by the screenshot.
+    await disableAnimations(page);
     // Let content load first (inner-scroll containers must be populated/sized before
     // we can neutralize them), then expand inner scrollers so the document grows.
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
