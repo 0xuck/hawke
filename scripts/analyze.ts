@@ -5,6 +5,7 @@ import { runContent, runUIUX, runIdentity } from '@/lib/pipeline/analyze';
 import { buildReport } from '@/lib/pipeline/report';
 import { parsePage } from '@/lib/pipeline/parse';
 import type { ScrapedPage } from '@/lib/pipeline/scrape';
+import { readPngDimensions } from '@/lib/pipeline/png';
 
 async function main() {
   const jobId = process.argv[2];
@@ -19,9 +20,12 @@ async function main() {
   const { strippedHtml, metrics } = parsePage(rawHtml);
   await fs.writeFile(path.join(dir, '02-parse', 'metrics.json'), JSON.stringify(metrics, null, 2));
 
+  const { width: shotW, height: shotH } = readPngDimensions(screenshot);
   const scraped: ScrapedPage = {
     screenshot,
     screenshotUrl: '',
+    screenshotWidth: shotW,
+    screenshotHeight: shotH,
     rawHtml,
     metadata: {
       title: meta.title ?? '',
@@ -51,6 +55,8 @@ async function main() {
     jobId,
     url: scraped.metadata.sourceUrl,
     screenshotUrl: meta.screenshotUrl ?? '',
+    screenshotWidth: shotW,
+    screenshotHeight: shotH,
     metadata: { title: scraped.metadata.title, description: scraped.metadata.description },
     calibration,
     technical_metrics: metrics,

@@ -4,6 +4,7 @@ import { JobStore } from '@/lib/storage/job-store';
 import { runIdentity } from '@/lib/pipeline/analyze';
 import { parsePage } from '@/lib/pipeline/parse';
 import type { ScrapedPage } from '@/lib/pipeline/scrape';
+import { readPngDimensions } from '@/lib/pipeline/png';
 
 async function loadJob(jobId: string): Promise<{ scraped: ScrapedPage; strippedHtml: string; storeRoot: string }> {
   const dir = path.join(process.cwd(), 'data', 'jobs', jobId);
@@ -11,9 +12,12 @@ async function loadJob(jobId: string): Promise<{ scraped: ScrapedPage; strippedH
   const screenshot = await fs.readFile(path.join(dir, '01-scrape', 'screenshot.png'));
   const meta = JSON.parse(await fs.readFile(path.join(dir, '01-scrape', 'metadata.json'), 'utf-8'));
   const { strippedHtml } = parsePage(rawHtml);
+  const { width: shotW, height: shotH } = readPngDimensions(screenshot);
   const scraped: ScrapedPage = {
     screenshot,
     screenshotUrl: '',
+    screenshotWidth: shotW,
+    screenshotHeight: shotH,
     rawHtml,
     metadata: {
       title: meta.title ?? '',

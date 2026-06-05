@@ -98,6 +98,8 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
       jobId: store.jobId,
       url,
       screenshotUrl: scraped.screenshotUrl,
+      screenshotWidth: scraped.screenshotWidth,
+      screenshotHeight: scraped.screenshotHeight,
       metadata: { title: scraped.metadata.title, description: scraped.metadata.description },
       calibration,
       technical_metrics: metrics,
