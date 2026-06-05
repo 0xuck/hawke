@@ -1,8 +1,9 @@
 import { JobStore } from '@/lib/storage/job-store';
 import { scrape, type ScrapedPage } from './scrape';
 import { parsePage } from './parse';
-import { runIdentity, runContent, runUIUX } from './analyze';
-import { buildReport } from './report';
+import { runIdentity, runContent, runUIUX, runSections } from './analyze';
+import { buildReport, buildReportFromSections } from './report';
+import { buildSections } from './sections';
 import { validateAndNormalizeUrl } from './url';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
 import type { SseEvent } from '@/lib/sse';
@@ -73,39 +74,60 @@ export async function* runPipeline(rawUrl: string): AsyncGenerator<SseEvent> {
     yield { event: 'step', data: { step: 'identity', status: 'done', durationMs: Date.now() - t, result: calibration } };
     logStep(store.jobId, 'identity', 'done', { durationMs: Date.now() - t, siteType: calibration.site_type });
 
-    // 4. Content + UI/UX in parallel
+    // 4. Sections — DOM-first: boundaries from the DOM (deterministic), Claude
+    //    names + scores each section. Falls back to the legacy content+uiux flow on
+    //    DOM-poor pages (< 2 usable sections).
     yield { event: 'step', data: { step: 'content', status: 'started' } };
     yield { event: 'step', data: { step: 'uiux', status: 'started' } };
-    logStep(store.jobId, 'content', 'started');
-    logStep(store.jobId, 'uiux', 'started');
-    const contentStart = Date.now();
-    const uiuxStart = Date.now();
-    const results = await Promise.allSettled([
-      runContent(scraped, metrics, calibration, strippedHtml, store, aborter.signal),
-      runUIUX(scraped, calibration, store, aborter.signal),
-    ]);
-    if (results[0].status === 'rejected') throw results[0].reason;
-    if (results[1].status === 'rejected') throw results[1].reason;
-    const content = results[0].value;
-    const uiux = results[1].value;
-    yield { event: 'step', data: { step: 'content', status: 'done', durationMs: Date.now() - contentStart, result: content } };
-    yield { event: 'step', data: { step: 'uiux', status: 'done', durationMs: Date.now() - uiuxStart, result: uiux } };
-    logStep(store.jobId, 'content', 'done', { durationMs: Date.now() - contentStart, score: content.overall_content_score });
-    logStep(store.jobId, 'uiux', 'done', { durationMs: Date.now() - uiuxStart, score: uiux.overall_uiux_score });
+    logStep(store.jobId, 'sections', 'started');
+    const secStart = Date.now();
+    const meta = { title: scraped.metadata.title, description: scraped.metadata.description };
+    const domSectionCount = buildSections(scraped.domBlocks).length;
 
-    // 5. Build report
-    const report = buildReport({
-      jobId: store.jobId,
-      url,
-      screenshotUrl: scraped.screenshotUrl,
-      screenshotWidth: scraped.screenshotWidth,
-      screenshotHeight: scraped.screenshotHeight,
-      metadata: { title: scraped.metadata.title, description: scraped.metadata.description },
-      calibration,
-      technical_metrics: metrics,
-      content,
-      uiux,
-    });
+    let report;
+    if (domSectionCount >= 2) {
+      const { sections: domSections, analysis } = await runSections(scraped, calibration, store, aborter.signal);
+      report = buildReportFromSections({
+        jobId: store.jobId,
+        url,
+        screenshotUrl: scraped.screenshotUrl,
+        screenshotWidth: scraped.screenshotWidth,
+        screenshotHeight: scraped.screenshotHeight,
+        metadata: meta,
+        calibration,
+        technical_metrics: metrics,
+        domSections,
+        analysis,
+      });
+      logStep(store.jobId, 'sections', 'done', { durationMs: Date.now() - secStart, sections: domSections.length });
+    } else {
+      // lowStructure fallback (e.g. akbank: no usable DOM section structure)
+      logStep(store.jobId, 'sections', 'lowStructure');
+      const results = await Promise.allSettled([
+        runContent(scraped, metrics, calibration, strippedHtml, store, aborter.signal),
+        runUIUX(scraped, calibration, store, aborter.signal),
+      ]);
+      if (results[0].status === 'rejected') throw results[0].reason;
+      if (results[1].status === 'rejected') throw results[1].reason;
+      report = buildReport({
+        jobId: store.jobId,
+        url,
+        screenshotUrl: scraped.screenshotUrl,
+        screenshotWidth: scraped.screenshotWidth,
+        screenshotHeight: scraped.screenshotHeight,
+        metadata: meta,
+        calibration,
+        technical_metrics: metrics,
+        content: results[0].value,
+        uiux: results[1].value,
+      });
+      logStep(store.jobId, 'sections', 'fallback-done', { durationMs: Date.now() - secStart });
+    }
+
+    yield { event: 'step', data: { step: 'content', status: 'done', durationMs: Date.now() - secStart } };
+    yield { event: 'step', data: { step: 'uiux', status: 'done', durationMs: Date.now() - secStart } };
+
+    // 5. Persist
     await store.writeReport(report);
     await store.finalize('success');
     yield { event: 'complete', data: { report } };

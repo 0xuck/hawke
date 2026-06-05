@@ -69,6 +69,38 @@ export const UIUXAnalysis = z.object({
   findings: z.array(Finding),
 });
 
+export const Dimensions = z.object({
+  funnel_logic: ScoredItem,
+  message_hierarchy: ScoredItem,
+  content_completeness: ScoredItem,
+  visual_hierarchy: ScoredItem,
+  cta_clarity: ScoredItem,
+  whitespace: ScoredItem,
+  visual_consistency: ScoredItem,
+  navigation: ScoredItem,
+});
+
+// DOM-first section analysis: Claude scores the supplied sections by index (it does
+// NOT invent boundaries — those come from the DOM).
+export const SectionScore = z.object({
+  index: z.number().int(),
+  name: z.string(),
+  role: z.string(),
+  content: ScoredItem,
+  uiux: ScoredItem,
+  positives: z.array(z.string()),
+  negatives: z.array(z.string()),
+  suggestions: z.array(z.string()),
+});
+
+export const SectionsAnalysis = z.object({
+  overall_content_score: z.number().int().min(1).max(10),
+  overall_uiux_score: z.number().int().min(1).max(10),
+  dimensions: Dimensions,
+  sections: z.array(SectionScore),
+  findings: z.array(Finding),
+});
+
 export const MergedSection = z.object({
   name: z.string(),
   role: z.string(),
@@ -98,21 +130,14 @@ export const Report = z.object({
     uiux_score: z.number().int().min(1).max(10),
     top_findings: z.array(Finding),
   }),
-  dimensions: z.object({
-    funnel_logic: ScoredItem,
-    message_hierarchy: ScoredItem,
-    content_completeness: ScoredItem,
-    visual_hierarchy: ScoredItem,
-    cta_clarity: ScoredItem,
-    whitespace: ScoredItem,
-    visual_consistency: ScoredItem,
-    navigation: ScoredItem,
-  }),
+  dimensions: Dimensions,
   sections: z.array(MergedSection),
   disclaimer: z.string(),
 });
 
 export type RegionT = z.infer<typeof Region>;
+export type SectionScoreT = z.infer<typeof SectionScore>;
+export type SectionsAnalysisT = z.infer<typeof SectionsAnalysis>;
 export type CalibrationT = z.infer<typeof Calibration>;
 export type ContentAnalysisT = z.infer<typeof ContentAnalysis>;
 export type ContentSectionT = z.infer<typeof ContentSection>;

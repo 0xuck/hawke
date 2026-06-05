@@ -1,8 +1,9 @@
 import type {
   CalibrationT, ContentAnalysisT, ContentSectionT, FindingT,
-  MergedSectionT, ReportT, UIUXAnalysisT, UIUXSectionScoreT,
+  MergedSectionT, ReportT, UIUXAnalysisT, UIUXSectionScoreT, SectionsAnalysisT,
 } from '@/lib/schemas/report';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
+import type { DomSection } from './sections';
 
 const DISCLAIMER = 'Analysis is based on a static capture. Animations, hover states, and interactive elements are out of scope.';
 const PRIORITY_RANK: Record<FindingT['priority'], number> = { critical: 0, important: 1, improvement: 2 };
@@ -47,6 +48,63 @@ export interface BuildReportInput {
   technical_metrics: TechnicalMetrics;
   content: ContentAnalysisT;
   uiux: UIUXAnalysisT;
+}
+
+export interface BuildReportFromSectionsInput {
+  jobId: string;
+  url: string;
+  screenshotUrl: string;
+  screenshotWidth: number;
+  screenshotHeight: number;
+  metadata: { title: string; description: string | null };
+  calibration: CalibrationT;
+  technical_metrics: TechnicalMetrics;
+  domSections: DomSection[];
+  analysis: SectionsAnalysisT;
+}
+
+/** Builds the report from DOM-driven sections: regions come from the DOM section
+ * boxes (deterministic); Claude's analysis supplies names, scores, and findings. */
+export function buildReportFromSections(input: BuildReportFromSectionsInput): ReportT {
+  const byIndex = new Map(input.domSections.map((s) => [s.index, s]));
+  const sections: MergedSectionT[] = input.analysis.sections.map((s) => {
+    const dom = byIndex.get(s.index);
+    return {
+      name: s.name,
+      role: s.role,
+      content: s.content,
+      uiux: s.uiux,
+      region: dom ? { top: dom.top, bottom: dom.bottom } : null,
+      positives: s.positives,
+      negatives: s.negatives,
+      suggestions: s.suggestions,
+    };
+  });
+  const content_score = input.analysis.overall_content_score;
+  const uiux_score = input.analysis.overall_uiux_score;
+  const top_findings = input.analysis.findings
+    .slice()
+    .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority])
+    .slice(0, 5);
+  return {
+    jobId: input.jobId,
+    url: input.url,
+    screenshotUrl: input.screenshotUrl,
+    screenshotWidth: input.screenshotWidth,
+    screenshotHeight: input.screenshotHeight,
+    metadata: input.metadata,
+    calibration: input.calibration,
+    technical_metrics: input.technical_metrics,
+    overall: {
+      general_score: Math.round((content_score + uiux_score) / 2),
+      content_score,
+      uiux_score,
+      top_findings,
+    },
+    dimensions: input.analysis.dimensions,
+    sections,
+    disclaimer: DISCLAIMER,
+  };
 }
 
 export function buildReport(input: BuildReportInput): ReportT {

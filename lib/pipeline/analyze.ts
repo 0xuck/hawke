@@ -5,7 +5,10 @@ import {
   Calibration, type CalibrationT,
   ContentAnalysis, type ContentAnalysisT,
   UIUXAnalysis, type UIUXAnalysisT,
+  SectionsAnalysis, type SectionsAnalysisT,
 } from '@/lib/schemas/report';
+import { buildSections, type DomSection } from './sections';
+import { SECTIONS_SYSTEM, buildSectionsUserText } from '@/lib/prompts/sections';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
 import type { ScrapedPage } from './scrape';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
@@ -128,6 +131,45 @@ export async function runUIUX(
   return response;
 }
 
+/**
+ * DOM-first section analysis: split the page into sections from the DOM
+ * (deterministic), crop one image per section, and have Claude name + score each
+ * by index. Boundaries come from the DOM, never from Claude.
+ */
+export async function runSections(
+  scraped: ScrapedPage,
+  calibration: CalibrationT,
+  store: JobStore,
+  signal?: AbortSignal,
+): Promise<{ sections: DomSection[]; analysis: SectionsAnalysisT }> {
+  const sections = buildSections(scraped.domBlocks);
+  const images: { label: string; buf: Buffer }[] = [];
+  for (const s of sections) {
+    try {
+      const buf = await cropSection(scraped.screenshot, { top: s.top, bottom: s.bottom });
+      await store.writeCrop('section', s.index, buf);
+      images.push({ label: `Section ${s.index}`, buf });
+    } catch {
+      // skip a single bad crop
+    }
+  }
+  const userText = buildSectionsUserText(calibration, sections);
+  const analysis = await callClaudeImages({
+    system: SECTIONS_SYSTEM,
+    userText,
+    images,
+    schema: SectionsAnalysis,
+    step: 'uiux',
+    signal,
+  });
+  await store.writePrompt(
+    'uiux',
+    { system: SECTIONS_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
+    analysis,
+  );
+  return { sections, analysis };
+}
+
 interface ClaudeCallArgs<T> {
   system: string;
   userText: string;
@@ -135,6 +177,39 @@ interface ClaudeCallArgs<T> {
   schema: z.ZodType<T>;
   step: StepName;
   signal?: AbortSignal;
+}
+
+interface ClaudeImagesArgs<T> {
+  system: string;
+  userText: string;
+  images: { label: string; buf: Buffer }[];
+  schema: z.ZodType<T>;
+  step: StepName;
+  signal?: AbortSignal;
+}
+
+export async function callClaudeImages<T>(args: ClaudeImagesArgs<T>): Promise<T> {
+  const content: ({ type: 'text'; text: string } | { type: 'image'; image: Buffer })[] = [
+    { type: 'text', text: args.userText },
+  ];
+  for (const img of args.images) {
+    content.push({ type: 'text', text: img.label });
+    content.push({ type: 'image', image: img.buf });
+  }
+  try {
+    const { object } = await generateObject({
+      model: MODEL,
+      schema: args.schema,
+      system: args.system,
+      messages: [{ role: 'user', content }],
+      maxRetries: 2,
+      abortSignal: args.signal,
+    });
+    return object;
+  } catch (e) {
+    const code = mapClaudeError(e);
+    throw new PipelineError(code, USER_MESSAGES[code], args.step, isRetryable(code), e);
+  }
 }
 
 export async function callClaude<T>(args: ClaudeCallArgs<T>): Promise<T> {
