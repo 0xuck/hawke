@@ -20,7 +20,15 @@ export function ReportView({ report }: { report: ReportT }) {
       <section>
         <h3 className="mb-3 text-sm font-medium uppercase tracking-wide text-neutral-500">Sections</h3>
         <div className="flex flex-col gap-3">
-          {report.sections.map((s, i) => <SectionCard key={`${s.name}-${i}`} section={s} />)}
+          {report.sections.map((s, i) => (
+            <SectionCard
+              key={`${s.name}-${i}`}
+              section={s}
+              screenshotUrl={report.screenshotUrl}
+              screenshotWidth={report.screenshotWidth}
+              screenshotHeight={report.screenshotHeight}
+            />
+          ))}
         </div>
       </section>
       <TechnicalMetricsPanel metrics={report.technical_metrics} />

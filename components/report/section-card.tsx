@@ -1,7 +1,41 @@
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScoreBadge } from '@/components/score-badge';
+import { computeCropStyle, isValidRegion } from '@/lib/client/crop';
 import type { MergedSectionT } from '@/lib/schemas/report';
+
+interface SectionCardProps {
+  section: MergedSectionT;
+  screenshotUrl: string;
+  screenshotWidth: number;
+  screenshotHeight: number;
+}
+
+function SectionScreenshot({ url, width, height, region }: {
+  url: string; width: number; height: number; region: MergedSectionT['region'];
+}) {
+  if (!url || width <= 0 || height <= 0 || !isValidRegion(region)) return null;
+  const { paddingTop, backgroundPositionY } = computeCropStyle(region, height / width);
+  return (
+    <div
+      className="mb-4 w-full overflow-hidden rounded-md border border-neutral-200 bg-neutral-50"
+      style={{ maxHeight: 320 }}
+    >
+      <div
+        role="img"
+        aria-label="Section screenshot"
+        style={{
+          width: '100%',
+          paddingTop,
+          backgroundImage: `url(${url})`,
+          backgroundSize: '100% auto',
+          backgroundRepeat: 'no-repeat',
+          backgroundPosition: `0 ${backgroundPositionY}`,
+        }}
+      />
+    </div>
+  );
+}
 
 function ScoredBody({ reasoning, recommendations }: { score: number; reasoning: string; recommendations: string[] }) {
   return (
@@ -16,9 +50,15 @@ function ScoredBody({ reasoning, recommendations }: { score: number; reasoning: 
   );
 }
 
-export function SectionCard({ section }: { section: MergedSectionT }) {
+export function SectionCard({ section, screenshotUrl, screenshotWidth, screenshotHeight }: SectionCardProps) {
   return (
     <Card className="p-5">
+      <SectionScreenshot
+        url={screenshotUrl}
+        width={screenshotWidth}
+        height={screenshotHeight}
+        region={section.region}
+      />
       <div className="mb-4 flex items-center gap-4">
         <ScoreBadge value={section.content.score} size="md" label="Content" />
         <ScoreBadge value={section.uiux?.score ?? null} size="md" label="UI/UX" />
