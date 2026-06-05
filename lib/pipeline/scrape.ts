@@ -8,7 +8,8 @@ import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 // One full-page screenshot (format) + a cheap executeJavascript measurement action.
-const SCRAPE_TIMEOUT_MS = 45_000;
+// Banking/heavy sites can be slow to fully render; give them headroom.
+const SCRAPE_TIMEOUT_MS = 70_000;
 // Anthropic vision rejects images whose width or height exceeds 8000px. Full-page
 // screenshots of long landing pages routinely exceed that, so we downscale the
 // vision-bound buffer to fit. The aspect ratio is preserved, so section regions
