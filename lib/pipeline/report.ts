@@ -8,16 +8,20 @@ const DISCLAIMER = 'Analysis is based on a static capture. Animations, hover sta
 const PRIORITY_RANK: Record<FindingT['priority'], number> = { critical: 0, important: 1, improvement: 2 };
 
 export function mergeSections(content: ContentSectionT[], uiux: UIUXSectionScoreT[]): MergedSectionT[] {
-  const map = new Map(uiux.map((s) => [s.name.toLowerCase(), s.uiux]));
-  return content.map((c) => ({
-    name: c.name,
-    role: c.role,
-    content: c.content,
-    uiux: map.get(c.name.toLowerCase()) ?? null,
-    positives: c.positives,
-    negatives: c.negatives,
-    suggestions: c.suggestions,
-  }));
+  const map = new Map(uiux.map((s) => [s.name.toLowerCase(), s]));
+  return content.map((c) => {
+    const match = map.get(c.name.toLowerCase());
+    return {
+      name: c.name,
+      role: c.role,
+      content: c.content,
+      uiux: match?.uiux ?? null,
+      region: match?.region ?? null,
+      positives: c.positives,
+      negatives: c.negatives,
+      suggestions: c.suggestions,
+    };
+  });
 }
 
 export function deriveOverall(content: ContentAnalysisT, uiux: UIUXAnalysisT) {
@@ -36,6 +40,8 @@ export interface BuildReportInput {
   jobId: string;
   url: string;
   screenshotUrl: string;
+  screenshotWidth: number;
+  screenshotHeight: number;
   metadata: { title: string; description: string | null };
   calibration: CalibrationT;
   technical_metrics: TechnicalMetrics;
@@ -48,6 +54,8 @@ export function buildReport(input: BuildReportInput): ReportT {
     jobId: input.jobId,
     url: input.url,
     screenshotUrl: input.screenshotUrl,
+    screenshotWidth: input.screenshotWidth,
+    screenshotHeight: input.screenshotHeight,
     metadata: input.metadata,
     calibration: input.calibration,
     technical_metrics: input.technical_metrics,

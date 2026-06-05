@@ -25,7 +25,7 @@ const sampleUiUx: UIUXAnalysisT = {
   visual_consistency:  { score: 8, reasoning: 'r', recommendations: [] },
   navigation:          { score: 7, reasoning: 'r', recommendations: [] },
   sections: [
-    { name: 'hero',     uiux: { score: 8, reasoning: 'r', recommendations: [] } },
+    { name: 'hero',     uiux: { score: 8, reasoning: 'r', recommendations: [] }, region: { top: 0, bottom: 0.25 } },
     { name: 'Pricing',  uiux: { score: 6, reasoning: 'r', recommendations: [] } },
   ],
   findings: [
@@ -51,6 +51,16 @@ describe('mergeSections', () => {
   it('returns uiux:null when no match', () => {
     const merged = mergeSections(sampleContent.sections, sampleUiUx.sections);
     expect(merged[1].uiux).toBeNull();
+  });
+
+  it('carries region from the matched uiux section', () => {
+    const merged = mergeSections(sampleContent.sections, sampleUiUx.sections);
+    expect(merged[0].region).toEqual({ top: 0, bottom: 0.25 });
+  });
+
+  it('sets region null when the section has no uiux match', () => {
+    const merged = mergeSections(sampleContent.sections, sampleUiUx.sections);
+    expect(merged[1].region).toBeNull();
   });
 });
 
@@ -82,6 +92,8 @@ describe('buildReport', () => {
       jobId: 'abc',
       url: 'https://example.com',
       screenshotUrl: 'https://cdn/x.png',
+      screenshotWidth: 1920,
+      screenshotHeight: 8000,
       metadata: { title: 't', description: 'd' },
       calibration: sampleCalibration,
       technical_metrics: { heading_hierarchy: { has_h1: true, h1_count: 1, outline: [], is_logical: true },
@@ -96,5 +108,7 @@ describe('buildReport', () => {
     expect(report.sections.length).toBe(2);
     expect(report.overall.general_score).toBe(8);
     expect(report.dimensions.cta_clarity.score).toBe(6);
+    expect(report.screenshotWidth).toBe(1920);
+    expect(report.sections[0].region).toEqual({ top: 0, bottom: 0.25 });
   });
 });
