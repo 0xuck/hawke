@@ -53,12 +53,11 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
     bottom: Math.max(0, Math.min(1, b.botPx / contentH)),
   }));
 
-  // Drop full-content wrapper blocks (e.g. div#__next) that span ~the whole page:
-  // they would balloon a section's derived region to 0..1. Keep them only when the
-  // page genuinely has very few blocks (a true single-section page).
-  if (out.length > 3) {
-    out = out.filter((b) => (b.bottom - b.top) < 0.9);
-  }
+  // Drop full-content wrapper blocks (e.g. div#__next, form#aspnetForm) that span
+  // ~the whole page: they would balloon a section's derived region to 0..1. Keep a
+  // wrapper only if it is the ONLY block (a genuinely single-section page).
+  const nonWrappers = out.filter((b) => (b.bottom - b.top) < 0.9);
+  if (nonWrappers.length >= 1) out = nonWrappers;
 
   out.sort((a, b) => a.top - b.top || a.bottom - b.bottom);
   const deduped = [];
