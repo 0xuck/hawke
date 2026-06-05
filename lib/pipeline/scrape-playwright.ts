@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { withPage } from './browser';
 import { finishScrape, type RawCapture, type ScrapedPage } from './scrape';
 import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
+import { dismissOverlays, hideFloatingWidgets } from './overlays';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 
 const GOTO_TIMEOUT_MS = 70_000;
@@ -129,6 +130,7 @@ async function captureInnerScrollTiles(
   let prevApplied = -1;
   for (let target = 0, guard = 0; guard < 50; target += step, guard++) {
     const applied = await settleInnerScroll(page, scrollerId, target, maxScroll);
+    await hideFloatingWidgets(page); // SPAs re-inject chat/edge widgets on scroll
     const shot = await page.screenshot();
     if (parts.length === 0) {
       parts.push(shot); // first tile: full viewport (nav band + content)
@@ -181,10 +183,16 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
     // Some SPAs (akbank) reset scrollTop during the first ~2s of init, so an inner
     // scroller won't hold a position set before then — wait it out before capturing.
+    // This also lets delayed pop-ups/consent banners appear so we can dismiss them.
     await page.waitForTimeout(2200);
     if (signal?.aborted) {
       throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
     }
+
+    // Clear cookie/consent banners, delayed pop-ups, and persistent floating widgets
+    // so they don't follow the page through every tile and muddy the design analysis.
+    await dismissOverlays(page);
+    await page.waitForTimeout(400); // let layout settle after removals
 
     const scroller = await markDominantScroller(page);
 
@@ -204,6 +212,7 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
       await autoScroll(page);
       await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
       if (settleMs > 0) await page.waitForTimeout(settleMs);
+      await hideFloatingWidgets(page); // catch widgets re-injected during the scroll-through
       const measureRaw = await page.evaluate(SECTION_MEASURE_SCRIPT);
       const measure = readMeasureResult({ javascriptReturns: [{ value: measureRaw }] });
       screenshotBuffer = await page.screenshot({ fullPage: true });
