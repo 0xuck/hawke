@@ -91,9 +91,16 @@ export class JobStore {
     await fs.writeFile(path.join(this.rootDir, 'report.json'), JSON.stringify(report, null, 2));
   }
 
-  // EXPERIMENTAL (section-boundary harness): per-job comparison data for the 3 methods.
+  // EXPERIMENTAL (section-boundary harness): per-job comparison data for the methods.
   async writeExperiment(data: unknown): Promise<void> {
     await fs.writeFile(path.join(this.rootDir, 'sections-experiment.json'), JSON.stringify(data, null, 2));
+  }
+
+  // EXPERIMENTAL (section-boundary harness): a real cropped section image per method.
+  async writeCrop(method: string, index: number, buf: Buffer): Promise<void> {
+    const dir = path.join(this.rootDir, 'crops');
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, `${method}-${index}.png`), buf);
   }
 
   async finalize(status: FinalStatus, error?: PipelineError): Promise<void> {

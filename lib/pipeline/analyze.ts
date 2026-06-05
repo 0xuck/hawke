@@ -13,6 +13,7 @@ import { IDENTITY_SYSTEM, buildIdentityUserText, excerptHtml } from '@/lib/promp
 import { CONTENT_SYSTEM, buildContentUserText } from '@/lib/prompts/content';
 import { UIUX_SYSTEM, buildUIUXUserText } from '@/lib/prompts/uiux';
 import { applyMethods, resolveLiveRegion } from './segment';
+import { cropSection } from './crop-image';
 import { JobStore } from '@/lib/storage/job-store';
 
 const MODEL = anthropic('claude-opus-4-8');
@@ -98,6 +99,25 @@ export async function runUIUX(
     formatH: scraped.screenshotHeight,
     sections: methods,
   });
+
+  // Real server-side crops per method (geometry / vision / pixel) from the screenshot buffer.
+  const cropPickers: { key: string; pick: (m: (typeof methods)[number]) => typeof m.regionGeometry }[] = [
+    { key: 'geometry', pick: (m) => m.regionGeometry },
+    { key: 'vision', pick: (m) => m.regionVision },
+    { key: 'pixel', pick: (m) => m.regionPixel },
+  ];
+  for (let i = 0; i < methods.length; i++) {
+    for (const cp of cropPickers) {
+      const region = cp.pick(methods[i]);
+      if (!region) continue;
+      try {
+        await store.writeCrop(cp.key, i, await cropSection(scraped.screenshot, region));
+      } catch {
+        // a single bad crop must not fail the analysis
+      }
+    }
+  }
+
   response.sections = response.sections.map((s, i) => ({ ...s, region: resolveLiveRegion(methods[i]) }));
 
   await store.writePrompt(
