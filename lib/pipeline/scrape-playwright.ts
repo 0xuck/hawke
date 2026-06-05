@@ -30,11 +30,12 @@ async function autoScroll(page: Page, stepWaitMs = 450): Promise<void> {
 
 /** Detect whether the page keeps its content inside an inner-scroll container
  * (e.g. SharePoint's `div#s4-workspace`, akbank) rather than scrolling the document
- * itself — `fullPage` only captures the fold in that case. Marks the dominant inner
- * scroller with `data-hawke-scroller` so we can drive it during capture. */
+ * itself — `fullPage` only captures the fold in that case. Returns the dominant inner
+ * scroller's content height and its `top` offset in the viewport (the band above it —
+ * a nav that stays put — which we crop out of every tile after the first). */
 async function markDominantScroller(
   page: Page,
-): Promise<{ innerScroll: boolean; scrollHeight: number }> {
+): Promise<{ innerScroll: boolean; scrollHeight: number; top: number; scrollerId: string }> {
   return page.evaluate(() => {
     let bestEl: HTMLElement | null = null;
     let bestOv = -1;
@@ -53,75 +54,97 @@ async function markDominantScroller(
     });
     const docOv = document.documentElement.scrollHeight - window.innerHeight;
     if (bestEl && bestOv > 600 && bestOv > docOv) {
-      (bestEl as HTMLElement).setAttribute('data-hawke-scroller', '1');
-      return { innerScroll: true, scrollHeight: bestScrollHeight };
+      const el = bestEl as HTMLElement;
+      const top = Math.max(0, Math.round(el.getBoundingClientRect().top));
+      // Pin a stable id so we can re-find the EXACT scroller each scroll step (SPA
+      // re-renders + re-detecting by max-overflow can otherwise drift to a different,
+      // non-scrollable element).
+      if (!el.id) el.id = 'hawke-scroller';
+      return { innerScroll: true, scrollHeight: bestScrollHeight, top, scrollerId: el.id };
     }
-    return { innerScroll: false, scrollHeight: 0 };
+    return { innerScroll: false, scrollHeight: 0, top: 0, scrollerId: '' };
   });
 }
 
-/** Height of the sticky/fixed top header that overlays the scroller (so we can crop
- * its repeat out of every tile after the first). */
-async function measureHeaderHeight(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    let maxBottom = 0;
-    document.querySelectorAll('*').forEach((el) => {
-      const e = el as HTMLElement;
-      const cs = getComputedStyle(e);
-      if (cs.position === 'fixed' || cs.position === 'sticky') {
-        const r = e.getBoundingClientRect();
-        if (r.top <= 2 && r.width >= window.innerWidth * 0.6 && r.height > 4 && r.height < window.innerHeight * 0.5) {
-          maxBottom = Math.max(maxBottom, r.bottom);
-        }
-      }
-    });
-    return Math.round(maxBottom);
-  });
+/** Request a scroll position on the inner scroller (by pinned id). */
+async function setInnerScroll(page: Page, scrollerId: string, y: number): Promise<void> {
+  await page.evaluate(({ id, target }) => {
+    const el = id ? (document.getElementById(id) as HTMLElement | null) : null;
+    if (el) el.scrollTop = target;
+    else window.scrollTo(0, target);
+  }, { id: scrollerId, target: y });
+}
+
+/** Read the inner scroller's current scrollTop (by pinned id). */
+async function readInnerScroll(page: Page, scrollerId: string): Promise<number> {
+  return page.evaluate((id) => {
+    const el = id ? (document.getElementById(id) as HTMLElement | null) : null;
+    return el ? el.scrollTop : window.scrollY;
+  }, scrollerId);
+}
+
+/** Scroll the inner scroller to `y` and wait for it to actually land there. Some SPAs
+ * (akbank) intercept `scrollTop` and apply it asynchronously/with easing, so a set lags
+ * one step behind — set, wait, read, and re-set until it converges (or clamps at the end).
+ * The first wait doubles as the scroll-reveal + lazy-load settle for that band. */
+async function settleInnerScroll(
+  page: Page,
+  scrollerId: string,
+  y: number,
+  maxScroll: number,
+): Promise<number> {
+  const want = Math.min(y, Math.max(0, maxScroll));
+  let applied = -1;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await setInnerScroll(page, scrollerId, y);
+    await page.waitForTimeout(attempt === 0 ? REVEAL_WAIT_MS : 400);
+    applied = await readInnerScroll(page, scrollerId);
+    if (Math.abs(applied - want) <= 30) break;
+  }
+  return applied;
 }
 
 /**
  * Capture an inner-scroll page by driving the real scroller viewport-by-viewport:
  * scroll a step, wait for that band's scroll-reveal animations + lazy content, shoot
- * the viewport, and stitch the freshly-revealed strips (cropping the repeated sticky
- * header off every tile but the first) into one continuous full-page image.
+ * the viewport, and stitch the freshly-revealed strips (cropping the repeated nav band
+ * off every tile but the first) into one continuous full-page image.
  */
-async function captureInnerScrollTiles(page: Page, totalScroll: number): Promise<Buffer> {
+async function captureInnerScrollTiles(
+  page: Page,
+  scrollerId: string,
+  totalScroll: number,
+  topOffset: number,
+): Promise<Buffer> {
   const vs = page.viewportSize();
   const vh = vs?.height ?? 900;
   const vw = vs?.width ?? 1440;
-  const headerH = Math.min(Math.max(await measureHeaderHeight(page), 0), Math.floor(vh * 0.45));
-  const step = Math.max(200, vh - headerH);
+  const offset = Math.min(Math.max(topOffset, 0), Math.floor(vh * 0.45));
+  // Slight overlap (×0.85) so a sticky in-scroller nav can't open a gap between tiles;
+  // the stitch removes the overlap by the actual scroll delta.
+  const step = Math.max(200, Math.round((vh - offset) * 0.85));
 
+  const maxScroll = Math.max(0, totalScroll - vh);
   const parts: Buffer[] = [];
   let prevApplied = -1;
   for (let target = 0, guard = 0; guard < 50; target += step, guard++) {
-    const applied: number = await page.evaluate((y) => {
-      const el = document.querySelector('[data-hawke-scroller]') as HTMLElement | null;
-      if (el) { el.scrollTop = y; return el.scrollTop; }
-      window.scrollTo(0, y);
-      return window.scrollY;
-    }, target);
-    await page.waitForTimeout(REVEAL_WAIT_MS);
+    const applied = await settleInnerScroll(page, scrollerId, target, maxScroll);
     const shot = await page.screenshot();
     if (parts.length === 0) {
-      parts.push(shot); // first tile: full viewport (sticky header + content)
+      parts.push(shot); // first tile: full viewport (nav band + content)
     } else {
       const delta = applied - prevApplied;
       if (delta <= 2) break; // scroller clamped at the bottom — nothing new
-      const newH = Math.min(delta, vh - headerH);
+      const newH = Math.min(delta, vh - offset);
       const strip = await sharp(shot).extract({ left: 0, top: vh - newH, width: vw, height: newH }).png().toBuffer();
       parts.push(strip);
-      if (applied + (vh - headerH) >= totalScroll - 2) break; // reached the end
+      if (applied >= maxScroll - 2) break; // reached the end
     }
     prevApplied = applied;
   }
 
   // Reset scroll so the post-capture DOM measurement reads from the top.
-  await page.evaluate(() => {
-    const el = document.querySelector('[data-hawke-scroller]') as HTMLElement | null;
-    if (el) el.scrollTop = 0;
-    window.scrollTo(0, 0);
-  });
+  await setInnerScroll(page, scrollerId, 0);
 
   if (parts.length === 1) return parts[0];
   const metas = await Promise.all(parts.map((b) => sharp(b).metadata()));
@@ -156,7 +179,9 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
     }
 
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(1000);
+    // Some SPAs (akbank) reset scrollTop during the first ~2s of init, so an inner
+    // scroller won't hold a position set before then — wait it out before capturing.
+    await page.waitForTimeout(2200);
     if (signal?.aborted) {
       throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
     }
@@ -170,7 +195,7 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
 
     if (scroller.innerScroll) {
       // Inner-scroll SPA: drive the real scroller and stitch revealed strips.
-      screenshotBuffer = await captureInnerScrollTiles(page, scroller.scrollHeight);
+      screenshotBuffer = await captureInnerScrollTiles(page, scroller.scrollerId, scroller.scrollHeight, scroller.top);
       vw = viewportW;
       contentPx = scroller.scrollHeight; // real content height, not the 1-viewport document
     } else {
