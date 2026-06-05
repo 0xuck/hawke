@@ -30,5 +30,7 @@ describe('SECTION_MEASURE_SCRIPT', () => {
     expect(SECTION_MEASURE_SCRIPT).toContain('scrollHeight');
     expect(SECTION_MEASURE_SCRIPT).toContain('getBoundingClientRect');
     expect(SECTION_MEASURE_SCRIPT).toContain('slice(0, 40)');
+    // content-relative full-page wrapper drop
+    expect(SECTION_MEASURE_SCRIPT).toContain('0.9');
   });
 });
