@@ -30,11 +30,12 @@ Your task:
    from those blocks — so this is the accurate path. Cover the page with no gaps
    where possible; a section may span one or many blocks.
 
-   FALLBACK ("region"): also return your own visual estimate "region":
-   { "top": <0-1>, "bottom": <0-1> } (fractions of full image height, top < bottom).
-   This is only used when block_start/block_end are missing or unmappable. If you
-   truly cannot localize a section, set both block indices and region to null.
-   When NO block list is provided, rely on "region" only (block indices null).
+   ALSO ALWAYS return "region": your OWN independent visual estimate of the
+   section's vertical extent { "top": <0-1>, "bottom": <0-1> } (fractions of full
+   image height, top < bottom), in addition to the block indices. Provide region
+   even when you mapped blocks — it is compared against the block-derived region.
+   Only if you truly cannot localize a section at all, set block indices and region
+   to null. When NO block list is provided, rely on "region" only (block indices null).
 
 3. Surface 3-7 visual findings tagged: critical | important | improvement.
 

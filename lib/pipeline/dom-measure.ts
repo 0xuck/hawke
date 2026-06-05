@@ -8,11 +8,14 @@ import { parseDomBlocks, type DomBlockT } from '@/lib/schemas/dom-blocks';
  * top/bottom are fractions of the full page height. Capped at 40 blocks.
  */
 export const SECTION_MEASURE_SCRIPT = `(() => {
-  const H = document.documentElement.scrollHeight;
-  for (let y = 0; y <= H; y += window.innerHeight) window.scrollTo(0, y);
-  window.scrollTo(0, 0);
-
-  const pageH = document.documentElement.scrollHeight || 1;
+  // Measure the page in its natural fully-rendered state (Firecrawl's fullPage
+  // capture already triggers lazy-load). We deliberately do NOT scroll here:
+  // an in-script scroll can trigger runaway lazy-loading.
+  // NOTE: document.scrollHeight can be polluted by oversized/off-screen wrappers
+  // (it may be many times the captured screenshot height). So we measure raw pixel
+  // positions, drop full-page wrapper elements, and normalize by the real content
+  // height = the largest bottom among the remaining blocks.
+  const scrollH = document.documentElement.scrollHeight || 1;
   const set = new Set();
   const add = (el) => { if (el && el.nodeType === 1) set.add(el); };
   document.querySelectorAll('header, footer, section, [role="region"], main > *, body > *').forEach(add);
@@ -20,7 +23,7 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
   if (main) Array.from(main.children).forEach(add);
 
   const vw = window.innerWidth || 1;
-  const out = [];
+  const raw = [];
   for (const el of set) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
@@ -30,16 +33,25 @@ export const SECTION_MEASURE_SCRIPT = `(() => {
     if (w < vw * 0.35) continue;
     const topPx = r.top + window.scrollY;
     const botPx = topPx + h;
-    out.push({
+    if (h > scrollH * 0.95) continue; // drop full-page wrapper containers
+    raw.push({
       tag: el.tagName.toLowerCase(),
       id: el.id || '',
       className: (typeof el.className === 'string' ? el.className : '').slice(0, 80),
       role: el.getAttribute('role') || '',
       snippet: (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
-      top: Math.max(0, Math.min(1, topPx / pageH)),
-      bottom: Math.max(0, Math.min(1, botPx / pageH)),
+      topPx: topPx,
+      botPx: botPx,
     });
   }
+
+  const contentH = raw.length ? Math.max.apply(null, raw.map((b) => b.botPx)) || scrollH : scrollH;
+  const out = raw.map((b) => ({
+    tag: b.tag, id: b.id, className: b.className, role: b.role, snippet: b.snippet,
+    top: Math.max(0, Math.min(1, b.topPx / contentH)),
+    bottom: Math.max(0, Math.min(1, b.botPx / contentH)),
+  }));
+
   out.sort((a, b) => a.top - b.top || a.bottom - b.bottom);
   const deduped = [];
   for (const b of out) {
