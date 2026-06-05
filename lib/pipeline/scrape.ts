@@ -4,6 +4,8 @@ import { env } from '@/lib/env';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 import { readPngDimensions } from './png';
+import { SECTION_MEASURE_SCRIPT, readDomBlocksFromActions } from './dom-measure';
+import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
 const SCRAPE_TIMEOUT_MS = 30_000;
 // Anthropic vision rejects images whose width or height exceeds 8000px. Full-page
@@ -37,6 +39,13 @@ export interface ScrapedPage {
   screenshotUrl: string;
   screenshotWidth: number;
   screenshotHeight: number;
+  // EXPERIMENTAL (section-boundary harness): DOM-measured section blocks and a
+  // second full-page screenshot captured via a `screenshot` action AFTER the JS
+  // measurement, so geometry and that screenshot share the same final layout.
+  domBlocks: DomBlockT[];
+  actionScreenshotUrl: string;
+  actionScreenshotWidth: number;
+  actionScreenshotHeight: number;
   rawHtml: string;
   metadata: {
     title: string;
@@ -67,20 +76,28 @@ async function firecrawlScrape(
   url: string,
   waitForMs: number,
   signal?: AbortSignal,
-): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number }> {
+): Promise<{ html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; actionScreenshotUrl: string }> {
   try {
     const doc = await client().scrape(url, {
       formats: ['html', { type: 'screenshot', fullPage: true }],
+      actions: [
+        { type: 'scroll', direction: 'down' },
+        { type: 'executeJavascript', script: SECTION_MEASURE_SCRIPT },
+        { type: 'screenshot', fullPage: true },
+      ],
       waitFor: waitForMs,
       timeout: SCRAPE_TIMEOUT_MS,
     });
     if (signal?.aborted) throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
     const meta = (doc.metadata ?? {}) as ScrapeMeta;
+    const actionScreenshots = (doc.actions as { screenshots?: string[] } | undefined)?.screenshots;
     return {
       html: doc.html ?? '',
       screenshotUrl: doc.screenshot ?? '',
       metadata: meta,
       statusCode: meta.statusCode ?? 200,
+      domBlocks: readDomBlocksFromActions(doc.actions),
+      actionScreenshotUrl: actionScreenshots?.[0] ?? '',
     };
   } catch (e) {
     if (e instanceof PipelineError) throw e;
@@ -100,7 +117,7 @@ async function firecrawlScrape(
 
 async function postProcess(
   url: string,
-  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number },
+  result: { html: string; screenshotUrl: string; metadata: ScrapeMeta; statusCode: number; domBlocks: DomBlockT[]; actionScreenshotUrl: string },
   allowRetry: boolean,
   signal?: AbortSignal,
 ): Promise<ScrapedPage> {
@@ -123,11 +140,31 @@ async function postProcess(
   const original = await fetchScreenshot(result.screenshotUrl);
   const screenshot = await capForVision(original);
   const { width, height } = readPngDimensions(screenshot);
+
+  // Action screenshot is display-only for the comparison harness: fetch it just to
+  // read its pixel dimensions (for the crop aspect ratio). Tolerate any failure.
+  let actionScreenshotWidth = 0;
+  let actionScreenshotHeight = 0;
+  if (result.actionScreenshotUrl) {
+    try {
+      const actionBuf = await fetchScreenshot(result.actionScreenshotUrl);
+      const dims = readPngDimensions(actionBuf);
+      actionScreenshotWidth = dims.width;
+      actionScreenshotHeight = dims.height;
+    } catch {
+      // display-only; ignore
+    }
+  }
+
   return {
     screenshot,
     screenshotUrl: result.screenshotUrl,
     screenshotWidth: width,
     screenshotHeight: height,
+    domBlocks: result.domBlocks,
+    actionScreenshotUrl: result.actionScreenshotUrl,
+    actionScreenshotWidth,
+    actionScreenshotHeight,
     rawHtml: result.html,
     metadata: {
       title: result.metadata?.title ?? '',
