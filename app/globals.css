@@ -62,6 +62,20 @@
      key, and Tailwind won't generate `bg-primary-base` next to `--color-primary`. */
   --color-brand-base: #ff3500;
   --color-brand-dark: #b02100;
+  /* Bento surfaces + badge */
+  --color-bg-page: #ededed;
+  --color-bg-panel: #f9f9f9;
+  --color-faded-dark: #262626;
+
+  /* Display (Sansation) + code-stream (DM Mono) typefaces */
+  --font-display: var(--font-sansation), ui-sans-serif, system-ui, sans-serif;
+  --font-code: var(--font-dm-mono), ui-monospace, monospace;
+}
+
+/* Welcome page — code-stream background scrolls one full set then loops seamlessly. */
+@keyframes hawke-stream {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
 }
 
 :root {
