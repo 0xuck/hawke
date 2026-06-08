@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 /**
  * Decorative binary field for the welcome hero. The grid stays fixed; individual 0/1
- * bits flip at random over time (a calm shimmer), and a round alpha-mask vignette fades
- * it to transparent before every edge so it never clips on a hard line. Decorative only.
+ * bits flip at random. Each bit flashes the brand colour the instant it changes, then
+ * eases back to its original grey. A round alpha-mask vignette fades the field to
+ * transparent before every edge so it never clips on a hard line. Decorative only.
  */
 
 const ROWS = 30;
 const GROUPS = 20; // groups of 4 bits per row
-const FLIPS_PER_TICK = 7; // how many bits change each tick
-const TICK_MS = 220; // calm, not too fast
+const FLIPS_PER_TICK = 7;
+const TICK_MS = 73; // 3× faster than the previous calm cadence
+const FADE_MS = 600; // brand → grey ease-back per bit
 
 // Seeded PRNG (mulberry32) — the initial grid is deterministic so SSR and the first
 // client render match (no hydration mismatch); the live flipping starts after mount.
-function seededGrid(seed: number): string[] {
+function seededRows(seed: number): string[] {
   let s = seed >>> 0;
   const next = () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -35,29 +37,36 @@ function seededGrid(seed: number): string[] {
   return rows;
 }
 
-const INITIAL = seededGrid(0x48_41_57_4b); // "HAWK"
+const INITIAL = seededRows(0x48_41_57_4b); // "HAWK"
 
 const VIGNETTE =
   'radial-gradient(ellipse 48% 54% at 50% 50%, #000 0%, #000 32%, transparent 100%)';
 
 export function CodeStream() {
-  const [rows, setRows] = useState<string[]>(INITIAL);
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const root = ref.current;
+    if (!root) return;
+    const bits = Array.from(root.querySelectorAll<HTMLElement>('[data-bit]'));
+    if (!bits.length) return;
+
     const id = setInterval(() => {
-      setRows((prev) => {
-        const next = prev.slice();
-        for (let i = 0; i < FLIPS_PER_TICK; i++) {
-          const r = Math.floor(Math.random() * next.length);
-          const line = next[r];
-          const c = Math.floor(Math.random() * line.length);
-          if (line[c] !== '0' && line[c] !== '1') continue; // skip the spaces
-          const flipped = line[c] === '0' ? '1' : '0';
-          next[r] = line.slice(0, c) + flipped + line.slice(c + 1);
-        }
-        return next;
-      });
+      for (let i = 0; i < FLIPS_PER_TICK; i++) {
+        const el = bits[(Math.random() * bits.length) | 0];
+        el.textContent = el.textContent === '0' ? '1' : '0';
+        // Flash to brand instantly (no transition)…
+        el.style.transition = 'none';
+        el.style.color = 'var(--color-brand-base)';
+        // …then ease back to the inherited grey on the next frame.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            el.style.transition = `color ${FADE_MS}ms ease-out`;
+            el.style.color = '';
+          }),
+        );
+      }
     }, TICK_MS);
     return () => clearInterval(id);
   }, []);
@@ -68,9 +77,22 @@ export function CodeStream() {
         className="absolute inset-0 flex items-center justify-center"
         style={{ maskImage: VIGNETTE, WebkitMaskImage: VIGNETTE }}
       >
-        <div className="whitespace-nowrap font-code text-[10px] leading-4 tracking-[0.04em] text-text-disabled-300">
-          {rows.map((line, i) => (
-            <div key={i}>{line}</div>
+        <div
+          ref={ref}
+          className="whitespace-nowrap font-code text-[10px] leading-4 tracking-[0.04em] text-text-disabled-300"
+        >
+          {INITIAL.map((line, r) => (
+            <div key={r}>
+              {Array.from(line).map((ch, c) =>
+                ch === ' ' ? (
+                  <span key={c}>{' '}</span>
+                ) : (
+                  <span key={c} data-bit>
+                    {ch}
+                  </span>
+                ),
+              )}
+            </div>
           ))}
         </div>
       </div>
