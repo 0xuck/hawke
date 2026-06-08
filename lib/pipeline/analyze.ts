@@ -22,7 +22,9 @@ import { applyMethods, resolveLiveRegion } from './segment';
 import { cropSection } from './crop-image';
 import { JobStore } from '@/lib/storage/job-store';
 
-const MODEL = anthropic('claude-opus-4-8');
+// Default to the economical Haiku tier. Override without code changes by setting
+// CLAUDE_MODEL in .env.local (e.g. CLAUDE_MODEL=claude-opus-4-8 for the top model).
+const MODEL = anthropic(process.env.CLAUDE_MODEL ?? 'claude-haiku-4-5');
 
 export async function runIdentity(
   scraped: ScrapedPage,
