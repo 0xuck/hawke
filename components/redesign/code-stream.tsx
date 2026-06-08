@@ -4,16 +4,16 @@ import { useEffect, useRef } from 'react';
 
 /**
  * Decorative binary field for the welcome hero. The grid stays fixed; individual 0/1
- * bits flip at random. Each bit flashes the brand colour the instant it changes, then
- * eases back to its original grey. A round alpha-mask vignette fades the field to
- * transparent before every edge so it never clips on a hard line. Decorative only.
+ * bits flip at random. Colour toggles on each change: a grey bit turns brand the moment
+ * it changes, and a brand bit turns back to the original grey when it next changes. A
+ * round alpha-mask vignette fades the field to transparent before every edge so it never
+ * clips on a hard line. Decorative only.
  */
 
 const ROWS = 30;
 const GROUPS = 20; // groups of 4 bits per row
 const FLIPS_PER_TICK = 7;
 const TICK_MS = 73; // 3× faster than the previous calm cadence
-const FADE_MS = 600; // brand → grey ease-back per bit
 
 // Seeded PRNG (mulberry32) — the initial grid is deterministic so SSR and the first
 // client render match (no hydration mismatch); the live flipping starts after mount.
@@ -56,16 +56,14 @@ export function CodeStream() {
       for (let i = 0; i < FLIPS_PER_TICK; i++) {
         const el = bits[(Math.random() * bits.length) | 0];
         el.textContent = el.textContent === '0' ? '1' : '0';
-        // Flash to brand instantly (no transition)…
-        el.style.transition = 'none';
-        el.style.color = 'var(--color-brand-base)';
-        // …then ease back to the inherited grey on the next frame.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            el.style.transition = `color ${FADE_MS}ms ease-out`;
-            el.style.color = '';
-          }),
-        );
+        // Toggle colour on each change: grey → brand, brand → back to grey.
+        if (el.dataset.on === '1') {
+          el.style.color = '';
+          el.dataset.on = '0';
+        } else {
+          el.style.color = 'var(--color-brand-base)';
+          el.dataset.on = '1';
+        }
       }
     }, TICK_MS);
     return () => clearInterval(id);
