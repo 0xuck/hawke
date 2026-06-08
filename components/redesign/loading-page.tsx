@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { FlowStep, FLOW_STEPS } from './flow-step';
@@ -27,15 +27,26 @@ interface LoadingPageProps {
 export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
   const [active, setActive] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
-  const prev = useRef(0);
+  const activeRef = useRef(0);
+  const clearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Advance to `next`: the current step starts exiting (up) in the SAME commit as the
+  // next step starts entering (from below), so both animations begin on the same frame.
+  const bump = useCallback((next: number) => {
+    setLeaving(activeRef.current);
+    setActive(next);
+    activeRef.current = next;
+    if (clearRef.current) clearTimeout(clearRef.current);
+    clearRef.current = setTimeout(() => setLeaving(null), 320);
+  }, []);
 
   // Auto-cycle when standalone (no target).
   useEffect(() => {
     if (target !== undefined || finished) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = setInterval(() => setActive((a) => (a + 1) % FLOW_STEPS.length), 3500);
+    const id = setInterval(() => bump((activeRef.current + 1) % FLOW_STEPS.length), 3500);
     return () => clearInterval(id);
-  }, [target, finished]);
+  }, [target, finished, bump]);
 
   // Driven: advance one stage at a time toward the goal (dwelling on each); when the
   // pipeline is finished, play through to the last step, dwell, then signal done.
@@ -43,23 +54,14 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
     if (target === undefined && !finished) return;
     const goal = finished ? LAST : Math.min(target ?? 0, LAST);
     if (active < goal) {
-      const t = setTimeout(() => setActive((a) => a + 1), MIN_DWELL_MS);
+      const t = setTimeout(() => bump(active + 1), MIN_DWELL_MS);
       return () => clearTimeout(t);
     }
     if (finished && active >= LAST) {
       const t = setTimeout(() => onDone?.(), MIN_DWELL_MS);
       return () => clearTimeout(t);
     }
-  }, [target, finished, active, onDone]);
-
-  // When the active step changes, animate the previous one out.
-  useEffect(() => {
-    if (prev.current === active) return;
-    setLeaving(prev.current);
-    prev.current = active;
-    const t = setTimeout(() => setLeaving(null), 320);
-    return () => clearTimeout(t);
-  }, [active]);
+  }, [target, finished, active, onDone, bump]);
 
   const current = FLOW_STEPS[Math.min(active, LAST)];
 
