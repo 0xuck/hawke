@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { LinkInput } from '@/components/redesign/link-input';
 import { Button } from '@/components/redesign/button';
+import { FlowStep, FLOW_STEPS } from '@/components/redesign/flow-step';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -46,6 +47,15 @@ export default function RedesignPreview() {
         <Row label="Button — disabled">
           <Button disabled>Learn now</Button>
         </Row>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-text-sub-600">Flow — scrape/analyze steps</span>
+          <div className="flex flex-col gap-8">
+            {FLOW_STEPS.map((s) => (
+              <FlowStep key={s.word} {...s} />
+            ))}
+          </div>
+        </div>
       </div>
     </main>
   );

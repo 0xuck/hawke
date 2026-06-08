@@ -10,9 +10,9 @@ import { useEffect, useRef } from 'react';
  * clips on a hard line. Decorative only.
  */
 
-const ROWS = 30;
+const ROWS = 64; // enough rows to fill the CTA panel vertically on tall viewports
 const GROUPS = 20; // groups of 4 bits per row
-const FLIPS_PER_TICK = 7;
+const FLIPS_PER_TICK = 11;
 const TICK_MS = 73; // 3× faster than the previous calm cadence
 
 // Seeded PRNG (mulberry32) — the initial grid is deterministic so SSR and the first
@@ -40,7 +40,7 @@ function seededRows(seed: number): string[] {
 const INITIAL = seededRows(0x48_41_57_4b); // "HAWK"
 
 const VIGNETTE =
-  'radial-gradient(ellipse 48% 54% at 50% 50%, #000 0%, #000 32%, transparent 100%)';
+  'radial-gradient(ellipse 46% 72% at 50% 50%, #000 0%, #000 30%, transparent 100%)';
 
 export function CodeStream() {
   const ref = useRef<HTMLDivElement>(null);
@@ -72,7 +72,7 @@ export function CodeStream() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 select-none overflow-hidden">
       <div
-        className="absolute inset-0 flex items-center justify-center"
+        className="absolute inset-x-0 top-[10px] bottom-[10px] flex items-center justify-center overflow-hidden"
         style={{ maskImage: VIGNETTE, WebkitMaskImage: VIGNETTE }}
       >
         <div
