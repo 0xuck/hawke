@@ -11,14 +11,14 @@ CRITICAL — DO NOT flag as defects:
   capture. Do not infer they are missing.
 
 Your task:
-1. Score these UI/UX dimensions (1-10 integer, with reasoning + 0-3 recs):
+1. Score these UI/UX dimensions (0-100 integer, with reasoning + 0-3 recs):
    - visual_hierarchy: does the eye know where to go first?
    - cta_clarity: are primary actions visually unmistakable?
    - whitespace: breathing room, density balance
    - visual_consistency: typography, color, spacing patterns
    - navigation: clarity and discoverability
 
-2. For each section visible in the screenshot, return UI/UX score 1-10 with
+2. For each section visible in the screenshot, return UI/UX score 0-100 with
    reasoning + recs. Use the calibration's expected_sections as your
    vocabulary; reuse those names to allow merging with the content analysis.
 
@@ -43,7 +43,9 @@ Your task:
 
 3. Surface 3-7 visual findings tagged: critical | important | improvement.
 
-Output strict JSON per the schema. All scores are integers 1-10.`;
+Output strict JSON per the schema. All scores are integers 0-100. Use the full
+range and calibrate honestly: 90-100 exceptional, 75-89 strong, 60-74 solid,
+45-59 mediocre, 25-44 weak, 0-24 broken/missing. Don't cluster around the middle.`;
 
 export function buildUIUXUserText(calibration: CalibrationT, blocks: DomBlockT[] = [], pageHeightPx = 0): string {
   const heightLine = pageHeightPx > 0 ? `\n\nThe full-page screenshot is ${pageHeightPx} pixels tall.` : '';

@@ -16,16 +16,18 @@ reading order), then return strict JSON per the schema:
 1. "sections": in order, for each section you identify:
    - name: short human label (e.g. "Hero", "Pricing", "Footer")
    - role: one phrase on its purpose
-   - content_score (1-10) + content_reasoning — copy/message quality
-   - uiux_score (1-10) + uiux_reasoning — visual design of the section
+   - content_score (0-100) + content_reasoning — copy/message quality
+   - uiux_score (0-100) + uiux_reasoning — visual design of the section
    - note: one short line combining the key positive/negative/suggestion
-2. 8 overall dimensions (1-10 each, reasoning + recs): funnel_logic,
+2. 8 overall dimensions (0-100 each, reasoning + recs): funnel_logic,
    message_hierarchy, content_completeness, visual_hierarchy, cta_clarity,
    whitespace, visual_consistency, navigation.
-3. overall_content_score and overall_uiux_score (1-10 integers).
+3. overall_content_score and overall_uiux_score (0-100 integers).
 4. 3-7 cross-page findings tagged: critical | important | improvement.
 
-All scores are integers 1-10.`;
+All scores are integers 0-100. Use the full range and calibrate honestly:
+90-100 exceptional, 75-89 strong, 60-74 solid, 45-59 mediocre, 25-44 weak,
+0-24 broken/missing. Avoid clustering everything around the middle.`;
 
 export function buildSliceUserText(calibration: CalibrationT, tileCount: number): string {
   return `Calibration:

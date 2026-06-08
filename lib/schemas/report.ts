@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TechnicalMetricsSchema } from './metrics';
 
 export const ScoredItem = z.object({
-  score: z.number().int().min(1).max(10),
+  score: z.number().int().min(0).max(100),
   reasoning: z.string(),
   recommendations: z.array(z.string()),
 });
@@ -31,7 +31,7 @@ export const ContentSection = z.object({
 });
 
 export const ContentAnalysis = z.object({
-  overall_content_score: z.number().int().min(1).max(10),
+  overall_content_score: z.number().int().min(0).max(100),
   funnel_logic: ScoredItem,
   message_hierarchy: ScoredItem,
   content_completeness: ScoredItem,
@@ -59,7 +59,7 @@ export const UIUXSectionScore = z.object({
 });
 
 export const UIUXAnalysis = z.object({
-  overall_uiux_score: z.number().int().min(1).max(10),
+  overall_uiux_score: z.number().int().min(0).max(100),
   visual_hierarchy: ScoredItem,
   cta_clarity: ScoredItem,
   whitespace: ScoredItem,
@@ -88,16 +88,16 @@ export const SectionScore = z.object({
   index: z.number().int(),
   name: z.string(),
   role: z.string(),
-  content_score: z.number().int().min(1).max(10),
+  content_score: z.number().int().min(0).max(100),
   content_reasoning: z.string(),
-  uiux_score: z.number().int().min(1).max(10),
+  uiux_score: z.number().int().min(0).max(100),
   uiux_reasoning: z.string(),
   note: z.string(),
 });
 
 export const SectionsAnalysis = z.object({
-  overall_content_score: z.number().int().min(1).max(10),
-  overall_uiux_score: z.number().int().min(1).max(10),
+  overall_content_score: z.number().int().min(0).max(100),
+  overall_uiux_score: z.number().int().min(0).max(100),
   dimensions: Dimensions,
   sections: z.array(SectionScore),
   findings: z.array(Finding),
@@ -108,16 +108,16 @@ export const SectionsAnalysis = z.object({
 export const SliceSectionScore = z.object({
   name: z.string(),
   role: z.string(),
-  content_score: z.number().int().min(1).max(10),
+  content_score: z.number().int().min(0).max(100),
   content_reasoning: z.string(),
-  uiux_score: z.number().int().min(1).max(10),
+  uiux_score: z.number().int().min(0).max(100),
   uiux_reasoning: z.string(),
   note: z.string(),
 });
 
 export const SliceAnalysis = z.object({
-  overall_content_score: z.number().int().min(1).max(10),
-  overall_uiux_score: z.number().int().min(1).max(10),
+  overall_content_score: z.number().int().min(0).max(100),
+  overall_uiux_score: z.number().int().min(0).max(100),
   dimensions: Dimensions,
   sections: z.array(SliceSectionScore),
   findings: z.array(Finding),
@@ -147,9 +147,9 @@ export const Report = z.object({
   calibration: Calibration,
   technical_metrics: TechnicalMetricsSchema,
   overall: z.object({
-    general_score: z.number().int().min(1).max(10),
-    content_score: z.number().int().min(1).max(10),
-    uiux_score: z.number().int().min(1).max(10),
+    general_score: z.number().int().min(0).max(100),
+    content_score: z.number().int().min(0).max(100),
+    uiux_score: z.number().int().min(0).max(100),
     top_findings: z.array(Finding),
   }),
   dimensions: Dimensions,
