@@ -1,25 +1,34 @@
 'use client';
 
-import { useReducer, useState } from 'react';
-import { reducer, sseEventToAction, type AnalysisState } from '@/lib/client/state';
+import { useReducer } from 'react';
+import { reducer, sseEventToAction, type AnalysisState, type Steps } from '@/lib/client/state';
+import type { StepName } from '@/lib/errors';
 import { streamAnalyze } from '@/lib/client/analyze-client';
-import { UrlInputForm } from '@/components/url-input';
-import { PipelineProgress } from '@/components/pipeline-progress';
-import { ScreenshotPreview } from '@/components/screenshot-preview';
+import { WelcomePage } from '@/components/redesign/welcome-page';
+import { LoadingPage } from '@/components/redesign/loading-page';
 import { ReportView } from '@/components/report/report-view';
 import { ErrorState } from '@/components/error-state';
 
 const INITIAL: AnalysisState = { status: 'idle' };
+const ENGINE = 'playwright' as const;
+
+// The five Flow steps map 1:1 to these pipeline steps, in order.
+const STEP_ORDER: StepName[] = ['scrape', 'parse', 'identity', 'content', 'uiux'];
+
+/** Active Flow step index = the first pipeline step not yet done. */
+function activeStep(steps: Steps): number {
+  const idx = STEP_ORDER.findIndex((s) => steps[s].status !== 'done');
+  return idx === -1 ? STEP_ORDER.length - 1 : idx;
+}
 
 export default function HomePage() {
   const [state, dispatch] = useReducer(reducer, INITIAL);
-  const [engine, setEngine] = useState<'firecrawl' | 'playwright'>('firecrawl');
 
   async function analyze(url: string) {
     dispatch({ type: 'submit', url });
     try {
       await streamAnalyze(url, {
-        engine,
+        engine: ENGINE,
         onEvent: (ev) => {
           const action = sseEventToAction(ev);
           if (action) dispatch(action);
@@ -31,58 +40,32 @@ export default function HomePage() {
     }
   }
 
-  return (
-    <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-8 px-6 py-16">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Hawke</h1>
-        <p className="text-sm text-neutral-500">Landing page quality analysis</p>
-      </header>
+  // Loading: URL was valid, the pipeline is running — drive the steps from real progress.
+  if (state.status === 'analyzing') {
+    return <LoadingPage step={activeStep(state.steps)} />;
+  }
 
-      {state.status === 'idle' && (
-        <div className="flex flex-col gap-6">
-          <div>
-            <h2 className="text-xl font-medium">Get a quality report for any landing page</h2>
-            <p className="mt-1 text-sm text-neutral-500">Paste a URL. Hawke scrapes it, runs three AI passes, and returns content + UI/UX scores in about a minute.</p>
-          </div>
-          <UrlInputForm onSubmit={analyze} />
-          <div className="flex items-center gap-2 text-xs text-neutral-500">
-            <span>Scrape engine:</span>
-            {(['firecrawl', 'playwright'] as const).map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => setEngine(e)}
-                className={`rounded border px-2 py-0.5 ${engine === e ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-50'}`}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-neutral-400">Try: stripe.com · linear.app · vercel.com</p>
-        </div>
-      )}
-
-      {state.status === 'analyzing' && (
-        <div className="flex flex-col gap-6">
-          <p className="text-sm text-neutral-500">Analyzing <code className="rounded bg-neutral-100 px-1 py-0.5">{state.url}</code></p>
-          <PipelineProgress steps={state.steps} />
-          <ScreenshotPreview url={state.partial.screenshotUrl} title={state.partial.title} />
-        </div>
-      )}
-
-      {state.status === 'complete' && (
-        <div className="flex flex-col gap-6">
+  // Report: pipeline finished.
+  if (state.status === 'complete') {
+    return (
+      <main className="min-h-screen bg-bg-page px-4 py-8 sm:px-8">
+        <div className="mx-auto max-w-4xl">
           <ReportView report={state.report} />
           <button
+            type="button"
             onClick={() => dispatch({ type: 'reset' })}
-            className="self-start rounded border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50"
+            className="mt-6 rounded-lg border border-stroke-soft-200 bg-bg-panel px-3 py-1.5 text-sm text-text-sub-600 transition-colors hover:bg-bg-weak-50"
           >
             Analyze another page
           </button>
         </div>
-      )}
+      </main>
+    );
+  }
 
-      {state.status === 'error' && (
+  if (state.status === 'error') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-bg-page p-8">
         <ErrorState
           code={state.code}
           message={state.message}
@@ -90,7 +73,10 @@ export default function HomePage() {
           onRetry={state.retryable ? () => analyze(state.url) : undefined}
           onReset={() => dispatch({ type: 'reset' })}
         />
-      )}
-    </main>
-  );
+      </main>
+    );
+  }
+
+  // Welcome: enter a URL.
+  return <WelcomePage onSubmit={analyze} />;
 }

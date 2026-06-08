@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { LinkInput } from './link-input';
@@ -12,6 +12,21 @@ const panel = 'bg-bg-panel rounded-2xl';
 const gutter = cn(panel, 'hidden xl:block xl:flex-1');
 /** The centred content column: full width below xl, fixed 1200 at xl. */
 const column = 'flex w-full flex-col gap-px xl:w-[1200px] xl:flex-none';
+
+/** Client-side gate: returns a normalized https URL, or null if the input isn't a
+ * plausible domain/URL (so we only advance to loading on a valid URL). */
+function normalizeUrlInput(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  const withProto = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  try {
+    const u = new URL(withProto);
+    if (!u.hostname.includes('.')) return null;
+    return withProto;
+  } catch {
+    return null;
+  }
+}
 
 const BENTO = [
   {
@@ -28,8 +43,20 @@ const BENTO = [
   },
 ];
 
-export function WelcomePage() {
+export function WelcomePage({ onSubmit }: { onSubmit?: (url: string) => void }) {
   const [url, setUrl] = useState('');
+  const [invalid, setInvalid] = useState(false);
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const normalized = normalizeUrlInput(url);
+    if (!normalized) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    onSubmit?.(normalized);
+  }
 
   return (
     <main className="flex min-h-screen flex-col gap-px bg-bg-page p-px font-sans text-text-strong-950">
@@ -69,10 +96,19 @@ export function WelcomePage() {
           {/* CTA + animated code visual */}
           <div className={cn(panel, 'relative flex min-h-[420px] flex-1 flex-col items-center justify-center gap-2 overflow-hidden p-8')}>
             <CodeStream />
-            <div className="relative z-10 flex w-[300px] max-w-full flex-col gap-2">
-              <LinkInput value={url} onChange={(e) => setUrl(e.target.value)} />
-              <Button>Learn now</Button>
-            </div>
+            <form onSubmit={handleSubmit} className="relative z-10 flex w-[300px] max-w-full flex-col gap-2">
+              <LinkInput
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  if (invalid) setInvalid(false);
+                }}
+                error={invalid}
+                aria-invalid={invalid}
+                autoFocus
+              />
+              <Button type="submit">Learn now</Button>
+            </form>
           </div>
         </div>
         <div className={gutter} />

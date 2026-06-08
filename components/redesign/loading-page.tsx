@@ -14,9 +14,14 @@ const gutter = cn(panel, 'hidden xl:block xl:flex-1');
  * a breathing brand mark on the right. `step` pins the active stage (wire it to real
  * pipeline progress); without it, the steps auto-advance for the standalone view.
  */
-export function LoadingPage({ step }: { step?: number }) {
-  const [auto, setAuto] = useState(0);
+const MIN_DWELL_MS = 800; // each step stays visible at least this long, even if the
+// real pipeline blew through it (e.g. parse is instant) so all five steps are seen.
 
+export function LoadingPage({ step }: { step?: number }) {
+  const [auto, setAuto] = useState(0); // standalone preview: cycle through steps
+  const [shown, setShown] = useState(0); // driven: catch up to `step` one stage at a time
+
+  // Standalone (no `step`): auto-advance for the static view.
   useEffect(() => {
     if (step !== undefined) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -24,7 +29,14 @@ export function LoadingPage({ step }: { step?: number }) {
     return () => clearInterval(id);
   }, [step]);
 
-  const active = Math.min(step ?? auto, FLOW_STEPS.length - 1);
+  // Driven: advance the shown step toward the real one, dwelling on each.
+  useEffect(() => {
+    if (step === undefined || shown >= step) return;
+    const t = setTimeout(() => setShown((s) => s + 1), MIN_DWELL_MS);
+    return () => clearTimeout(t);
+  }, [step, shown]);
+
+  const active = Math.min(step === undefined ? auto : shown, FLOW_STEPS.length - 1);
   const current = FLOW_STEPS[active];
 
   return (
