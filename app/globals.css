@@ -83,9 +83,15 @@
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.12); opacity: 0.6; }
 }
-@keyframes hawke-step-in {
-  from { opacity: 0; transform: translateY(8px); }
+/* Flow step transition: the incoming step rises 64px into place while the outgoing
+   one rises another 64px out — both fading, both 300ms. */
+@keyframes flow-in {
+  from { opacity: 0; transform: translateY(64px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes flow-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-64px); }
 }
 
 :root {

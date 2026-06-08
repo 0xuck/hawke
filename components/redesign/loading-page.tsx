@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { FlowStep, FLOW_STEPS } from './flow-step';
@@ -8,36 +8,60 @@ import { FlowStep, FLOW_STEPS } from './flow-step';
 const panel = 'bg-bg-panel rounded-2xl';
 const gutter = cn(panel, 'hidden xl:block xl:flex-1');
 
+const MIN_DWELL_MS = 800; // each step stays visible at least this long, so all five are seen
+const LAST = FLOW_STEPS.length - 1;
+
+interface LoadingPageProps {
+  /** Step to advance to (driven mode). Omit for the standalone auto-cycling preview. */
+  target?: number;
+  /** Pipeline finished — play through to the last step, dwell, then call onDone. */
+  finished?: boolean;
+  onDone?: () => void;
+}
+
 /**
- * Loading / progress page — Figma "Loading" (node 199675:470). Same bento shell as the
- * welcome page: header + a hero that shows the active scrape/analyze step on the left and
- * a breathing brand mark on the right. `step` pins the active stage (wire it to real
- * pipeline progress); without it, the steps auto-advance for the standalone view.
+ * Loading / progress page — Figma "Loading" (node 199675:470). Header + hero with the
+ * active scrape/analyze step (rising in/out, 64px, 300ms) on the left and a breathing
+ * brand mark on the right. Driven by `target`/`finished`; auto-cycles standalone.
  */
-const MIN_DWELL_MS = 800; // each step stays visible at least this long, even if the
-// real pipeline blew through it (e.g. parse is instant) so all five steps are seen.
+export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
+  const [active, setActive] = useState(0);
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const prev = useRef(0);
 
-export function LoadingPage({ step }: { step?: number }) {
-  const [auto, setAuto] = useState(0); // standalone preview: cycle through steps
-  const [shown, setShown] = useState(0); // driven: catch up to `step` one stage at a time
-
-  // Standalone (no `step`): auto-advance for the static view.
+  // Auto-cycle when standalone (no target).
   useEffect(() => {
-    if (step !== undefined) return;
+    if (target !== undefined || finished) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = setInterval(() => setAuto((a) => (a + 1) % FLOW_STEPS.length), 3500);
+    const id = setInterval(() => setActive((a) => (a + 1) % FLOW_STEPS.length), 3500);
     return () => clearInterval(id);
-  }, [step]);
+  }, [target, finished]);
 
-  // Driven: advance the shown step toward the real one, dwelling on each.
+  // Driven: advance one stage at a time toward the goal (dwelling on each); when the
+  // pipeline is finished, play through to the last step, dwell, then signal done.
   useEffect(() => {
-    if (step === undefined || shown >= step) return;
-    const t = setTimeout(() => setShown((s) => s + 1), MIN_DWELL_MS);
-    return () => clearTimeout(t);
-  }, [step, shown]);
+    if (target === undefined && !finished) return;
+    const goal = finished ? LAST : Math.min(target ?? 0, LAST);
+    if (active < goal) {
+      const t = setTimeout(() => setActive((a) => a + 1), MIN_DWELL_MS);
+      return () => clearTimeout(t);
+    }
+    if (finished && active >= LAST) {
+      const t = setTimeout(() => onDone?.(), MIN_DWELL_MS);
+      return () => clearTimeout(t);
+    }
+  }, [target, finished, active, onDone]);
 
-  const active = Math.min(step === undefined ? auto : shown, FLOW_STEPS.length - 1);
-  const current = FLOW_STEPS[active];
+  // When the active step changes, animate the previous one out.
+  useEffect(() => {
+    if (prev.current === active) return;
+    setLeaving(prev.current);
+    prev.current = active;
+    const t = setTimeout(() => setLeaving(null), 320);
+    return () => clearTimeout(t);
+  }, [active]);
+
+  const current = FLOW_STEPS[Math.min(active, LAST)];
 
   return (
     <main className="flex min-h-screen flex-col gap-px bg-bg-page p-px font-sans text-text-strong-950">
@@ -61,8 +85,18 @@ export function LoadingPage({ step }: { step?: number }) {
         <div className={gutter} />
         <div className="flex w-full flex-col gap-px lg:flex-row xl:w-[1200px] xl:flex-none">
           <div className={cn(panel, 'flex flex-1 flex-col justify-center px-8 py-6')}>
-            <div key={active} className="animate-[hawke-step-in_500ms_ease-out] motion-reduce:animate-none">
-              <FlowStep {...current} />
+            <div className="relative w-full max-w-[536px]">
+              {leaving !== null && (
+                <div
+                  key={`out-${leaving}`}
+                  className="absolute inset-x-0 top-0 animate-[flow-out_300ms_ease-in_forwards] motion-reduce:hidden"
+                >
+                  <FlowStep {...FLOW_STEPS[leaving]} />
+                </div>
+              )}
+              <div key={`in-${active}`} className="animate-[flow-in_300ms_ease-out] motion-reduce:animate-none">
+                <FlowStep {...current} />
+              </div>
             </div>
           </div>
           <div className={cn(panel, 'flex min-h-[280px] flex-1 items-center justify-center overflow-hidden p-8')}>

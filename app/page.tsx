@@ -1,11 +1,12 @@
 'use client';
 
-import { useReducer } from 'react';
+import { useReducer, useState } from 'react';
 import { reducer, sseEventToAction, type AnalysisState, type Steps } from '@/lib/client/state';
 import type { StepName } from '@/lib/errors';
 import { streamAnalyze } from '@/lib/client/analyze-client';
 import { WelcomePage } from '@/components/redesign/welcome-page';
 import { LoadingPage } from '@/components/redesign/loading-page';
+import { FLOW_STEPS } from '@/components/redesign/flow-step';
 import { ReportView } from '@/components/report/report-view';
 import { ErrorState } from '@/components/error-state';
 
@@ -23,8 +24,11 @@ function activeStep(steps: Steps): number {
 
 export default function HomePage() {
   const [state, dispatch] = useReducer(reducer, INITIAL);
+  // Hold the report until the loading page has played through all five steps.
+  const [reportReady, setReportReady] = useState(false);
 
   async function analyze(url: string) {
+    setReportReady(false);
     dispatch({ type: 'submit', url });
     try {
       await streamAnalyze(url, {
@@ -40,12 +44,20 @@ export default function HomePage() {
     }
   }
 
-  // Loading: URL was valid, the pipeline is running — drive the steps from real progress.
-  if (state.status === 'analyzing') {
-    return <LoadingPage step={activeStep(state.steps)} />;
+  // Loading: pipeline running, or finished but the loading page is still playing through
+  // the remaining steps (so all five are guaranteed visible before the report shows).
+  if (state.status === 'analyzing' || (state.status === 'complete' && !reportReady)) {
+    const finished = state.status === 'complete';
+    return (
+      <LoadingPage
+        target={finished ? FLOW_STEPS.length : activeStep(state.steps)}
+        finished={finished}
+        onDone={() => setReportReady(true)}
+      />
+    );
   }
 
-  // Report: pipeline finished.
+  // Report: pipeline finished and all steps shown.
   if (state.status === 'complete') {
     return (
       <main className="min-h-screen bg-bg-page px-4 py-8 sm:px-8">
