@@ -52,15 +52,20 @@ export class JobStore {
   async writeScrape(
     scraped: {
       screenshot: Buffer;
+      // Full-resolution capture (pre-vision-downscale), used as the display image
+      // when `fullResDisplay` is set so manual inspection isn't a squished thumbnail.
+      screenshotFull?: Buffer;
       rawHtml: string;
       metadata: unknown;
       // EXPERIMENTAL (section-boundary harness)
       domBlocks?: unknown;
     },
     strippedHtml: string,
+    opts?: { fullResDisplay?: boolean },
   ): Promise<void> {
     const dir = path.join(this.rootDir, '01-scrape');
-    await fs.writeFile(path.join(dir, 'screenshot.png'), scraped.screenshot);
+    const display = opts?.fullResDisplay && scraped.screenshotFull ? scraped.screenshotFull : scraped.screenshot;
+    await fs.writeFile(path.join(dir, 'screenshot.png'), display);
     await fs.writeFile(path.join(dir, 'raw.html'), scraped.rawHtml);
     if (strippedHtml) await fs.writeFile(path.join(dir, 'stripped.html'), strippedHtml);
     await fs.writeFile(path.join(dir, 'metadata.json'), JSON.stringify(scraped.metadata, null, 2));

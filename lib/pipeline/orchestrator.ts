@@ -54,7 +54,9 @@ export async function* runPipeline(
     const parsed = parsePage(scraped.rawHtml);
     strippedHtml = parsed.strippedHtml;
     metrics = parsed.metrics;
-    await store.writeScrape(scraped, strippedHtml);
+    // Playwright serves screenshot.png as the report's display image (no CDN URL);
+    // store the full-res capture there so it isn't a vision-downscaled thumbnail.
+    await store.writeScrape(scraped, strippedHtml, { fullResDisplay: engine === 'playwright' });
     // Playwright has no CDN screenshot URL; serve the stored screenshot locally.
     const displayScreenshotUrl = engine === 'playwright'
       ? `/api/job-image?job=${store.jobId}`
