@@ -56,7 +56,12 @@
   --color-text-strong-950: #171717;
   --color-text-sub-600: #5c5c5c;
   --color-text-soft-400: #a3a3a3;
+  --color-text-disabled-300: #d1d1d1;
   --color-error-base: #fb3748;
+  /* Figma "primary-*" → `brand-*` here: `primary` already exists as a shadcn color
+     key, and Tailwind won't generate `bg-primary-base` next to `--color-primary`. */
+  --color-brand-base: #ff3500;
+  --color-brand-dark: #b02100;
 }
 
 :root {

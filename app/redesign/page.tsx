@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { LinkInput } from '@/components/redesign/link-input';
+import { Button } from '@/components/redesign/button';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -36,6 +37,14 @@ export default function RedesignPreview() {
 
         <Row label="Error">
           <LinkInput defaultValue="www.example.com" error />
+        </Row>
+
+        <Row label="Button (default → hover → focus)">
+          <Button>Learn now</Button>
+        </Row>
+
+        <Row label="Button — disabled">
+          <Button disabled>Learn now</Button>
         </Row>
       </div>
     </main>
