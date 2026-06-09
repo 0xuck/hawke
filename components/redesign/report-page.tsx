@@ -82,7 +82,7 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
             <Image src="/redesign/hawke-mark.svg" alt="" width={40} height={32} className="h-7 w-auto" priority />
             <span className="font-display text-2xl leading-none tracking-[-0.192px] sm:text-[32px]">Hawke</span>
           </span>
-          <span className="rounded-full bg-stroke-soft-200 px-2 py-0.5 text-[11px] font-medium uppercase leading-3 tracking-[0.22px] text-faded-dark">
+          <span className="-translate-y-1 rounded-full bg-stroke-soft-200 px-2 py-0.5 text-[11px] font-medium uppercase leading-3 tracking-[0.22px] text-faded-dark">
             Beta
           </span>
           {onReset && (
@@ -116,11 +116,11 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
             >
               <OutputBox title="Top Findings" overall={overall} ux={uxScore} ui={uiScore} suggestions={findings} />
 
-              <Dropdown level="h2" score={uiScore} title="UI Analysis" description={groupSummary(report, UI_DIMS)}>
+              <Dropdown level="h2" score={uiScore} title="UX Analysis" description={groupSummary(report, UI_DIMS)}>
                 <DimensionGrid report={report} dims={UI_DIMS} />
               </Dropdown>
 
-              <Dropdown level="h2" score={uxScore} title="UX Analysis" description={groupSummary(report, UX_DIMS)}>
+              <Dropdown level="h2" score={uxScore} title="UI Analysis" description={groupSummary(report, UX_DIMS)}>
                 <DimensionGrid report={report} dims={UX_DIMS} />
               </Dropdown>
             </Dropdown>
