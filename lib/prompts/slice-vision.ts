@@ -33,6 +33,21 @@ ANALYSE WITH A SENIOR DESIGN-DIRECTOR'S EYE — go beyond describing what is on 
 - Same for tired support/help and feature blocks built on oversized generic icons: flag
   them as dated and recommend modern craft — real-life photography or 3D assets instead
   of clip-art icons.
+- Generic "AI slop" / template look: many pages are now mass-produced with AI or
+  cookie-cutter templates and come across as soulless and undifferentiated. When you see
+  the tells, ALWAYS call them out — on BOTH axes, in the relevant section's suggestions
+  AND the matching overall dimension:
+  * Content / UI side (message_hierarchy, content_completeness; section ui_suggestions and
+    content_reasoning): interchangeable buzzword copy that could describe any company,
+    hollow claims with no specifics or proof, repetitive filler, boilerplate phrasing
+    ("Empower / Unlock / Seamless / Revolutionary / Elevate"), and no real brand voice.
+  * Visual / UX side (visual_consistency, visual_hierarchy; section ux_suggestions): default
+    component-library styling, generic gradient-blob or obviously stock/AI-generated
+    imagery, and the predictable centered-hero → three-feature-cards → CTA template with no
+    distinctive identity.
+  Name it plainly as generic / AI-generated / template, and recommend a concrete, branded
+  direction. Do NOT invent this when the page has genuine craft and identity — only flag it
+  when the tells are actually present.
 
 Your task — segment the page into its logical sections YOURSELF (top-to-bottom
 reading order), then return strict JSON per the schema:
@@ -60,15 +75,37 @@ reading order), then return strict JSON per the schema:
 3. overall_content_score and overall_uiux_score (0-100 integers).
 4. 3-7 cross-page findings tagged: critical | important | improvement.
 
-All scores are integers 0-100. Use the full range and calibrate honestly:
-90-100 exceptional, 75-89 strong, 60-74 solid, 45-59 mediocre, 25-44 weak,
-0-24 broken/missing. Avoid clustering everything around the middle.`;
+All scores are integers 0-100. Score as a DEMANDING critic, not a generous one — most
+pages look better at first glance than they hold up to scrutiny, so do NOT inflate.
+Reserve the top bands for genuine excellence; merely-competent work belongs in the middle:
+- 90-100: exceptional, best-in-class — rare; only for truly outstanding execution.
+- 75-89: strong — polished and distinctive, with no real weaknesses.
+- 55-74: solid but unremarkable — competent and functional, yet generic or with clear
+  room to improve. A typical, decent page belongs HERE, not higher.
+- 40-54: mediocre — noticeable weaknesses that hurt the experience or conversion.
+- 20-39: weak — significant problems.
+- 0-19: broken or missing.
+A clean, professional-looking page that is nonetheless generic or template-like is a
+55-70, NOT 80+. When you hesitate between two bands, choose the LOWER one. Spread scores
+across the range and avoid clustering high.`;
 
-export function buildSliceUserText(calibration: CalibrationT, tileCount: number): string {
-  return `Calibration:
-${JSON.stringify(calibration, null, 2)}
-
-The full page follows as ${tileCount} screenshot(s) in top-to-bottom order
+export function buildSliceUserText(
+  calibration: CalibrationT,
+  tileCount: number,
+  chunk?: { index: number; total: number },
+): string {
+  const header = `Calibration:\n${JSON.stringify(calibration, null, 2)}\n\n`;
+  if (chunk && chunk.total > 1) {
+    // The page was too tall to send in one request, so it's analyzed in contiguous chunks
+    // that are merged afterward. This chunk is only a vertical slice — judge what's visible
+    // here; the merge stitches the chunks into the whole-page report.
+    return header + `This is portion ${chunk.index} of ${chunk.total} of a very long page,
+given as ${tileCount} screenshot(s) in top-to-bottom order ("Part 1 of ${tileCount}", …).
+These tiles are a CONTIGUOUS vertical slice of the page (not the whole page). Segment the
+sections visible in THIS portion, and base the overall scores, dimensions, and findings on
+what is visible here. The portions are analyzed separately and merged afterward.`;
+  }
+  return header + `The full page follows as ${tileCount} screenshot(s) in top-to-bottom order
 (labelled "Part 1 of ${tileCount}", "Part 2 of ${tileCount}", …). Read them as one
 continuous page and segment it into sections yourself.`;
 }

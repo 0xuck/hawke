@@ -33,8 +33,12 @@ section (answer engines cite Q&A heavily); state the value proposition in plain 
 the first paragraph; strengthen entity information; move key facts out of images into
 crawlable text.
 
-All scores are integers 0-100. Factual density and entity clarity are often the weakest
-signals on marketing-heavy landing pages.`;
+All scores are integers 0-100. Score as a demanding critic — a page that reads fine for a
+human is often only mediocre for an AI engine, so do NOT inflate. Reserve 80+ for pages an
+answer engine could cite with little effort (clear structure, schema markup, extractable
+facts); a typical marketing landing page with thin structure and few hard facts belongs in
+the 45-65 range. When uncertain between two bands, choose the LOWER one. Factual density and
+entity clarity are often the weakest signals on marketing-heavy landing pages.`;
 
 export function buildAiVisibilityUserText(input: {
   calibration: CalibrationT;
