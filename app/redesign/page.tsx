@@ -6,6 +6,7 @@ import { Button } from '@/components/redesign/button';
 import { FlowStep, FLOW_STEPS } from '@/components/redesign/flow-step';
 import { DonutGraph } from '@/components/redesign/donut-graph';
 import { OutputBox } from '@/components/redesign/output-box';
+import { SectionBox } from '@/components/redesign/section-box';
 import { Dropdown } from '@/components/redesign/dropdown';
 import { FormHeaderButton } from '@/components/redesign/form-header-button';
 
@@ -82,6 +83,24 @@ export default function RedesignPreview() {
               { priority: 'important', text: 'Add clearer segment-specific CTAs within each use-case section for faster conversion from target audiences' },
               { priority: 'important', text: 'Surface social proof above the fold to build trust earlier in the funnel.' },
               { priority: 'improvement', text: 'Consider tightening vertical rhythm between sections for a calmer scroll.' },
+            ]}
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-text-sub-600">SectionBox (OutputBoxes 2)</span>
+          <SectionBox
+            name="Header & Navigation"
+            overall={86}
+            ui={82}
+            ux={90}
+            description="Site-wide wayfinding and account access. Navigation covers key product categories, resources, and account actions; clear and scannable."
+            uxSuggestions={[
+              { priority: 'critical', text: 'Reduce the number of top-level nav items; group secondary links under a single menu.' },
+              { priority: 'improvement', text: 'Add an active state to the current section in the nav.' },
+            ]}
+            uiSuggestions={[
+              { priority: 'important', text: 'Increase tap targets on mobile for the account actions.' },
             ]}
           />
         </div>

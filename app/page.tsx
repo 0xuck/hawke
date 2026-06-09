@@ -7,7 +7,7 @@ import { streamAnalyze } from '@/lib/client/analyze-client';
 import { WelcomePage } from '@/components/redesign/welcome-page';
 import { LoadingPage } from '@/components/redesign/loading-page';
 import { FLOW_STEPS } from '@/components/redesign/flow-step';
-import { ReportView } from '@/components/report/report-view';
+import { ReportPage } from '@/components/redesign/report-page';
 import { ErrorState } from '@/components/error-state';
 
 const INITIAL: AnalysisState = { status: 'idle' };
@@ -59,20 +59,7 @@ export default function HomePage() {
 
   // Report: pipeline finished and all steps shown.
   if (state.status === 'complete') {
-    return (
-      <main className="min-h-screen bg-bg-page px-4 py-8 sm:px-8">
-        <div className="mx-auto max-w-4xl">
-          <ReportView report={state.report} />
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'reset' })}
-            className="mt-6 rounded-lg border border-stroke-soft-200 bg-bg-panel px-3 py-1.5 text-sm text-text-sub-600 transition-colors hover:bg-bg-weak-50"
-          >
-            Analyze another page
-          </button>
-        </div>
-      </main>
-    );
+    return <ReportPage report={state.report} onReset={() => dispatch({ type: 'reset' })} />;
   }
 
   if (state.status === 'error') {
