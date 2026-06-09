@@ -6,6 +6,8 @@ import { Button } from '@/components/redesign/button';
 import { FlowStep, FLOW_STEPS } from '@/components/redesign/flow-step';
 import { DonutGraph } from '@/components/redesign/donut-graph';
 import { OutputBox } from '@/components/redesign/output-box';
+import { Dropdown } from '@/components/redesign/dropdown';
+import { FormHeaderButton } from '@/components/redesign/form-header-button';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -82,6 +84,34 @@ export default function RedesignPreview() {
               { priority: 'improvement', text: 'Consider tightening vertical rhythm between sections for a calmer scroll.' },
             ]}
           />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-text-sub-600">Form header buttons</span>
+          <div className="flex gap-3">
+            <FormHeaderButton />
+            <FormHeaderButton open />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-text-sub-600">Dropdown (click the chevron — 300ms)</span>
+          <Dropdown title={<>Overall Analysis of <span className="text-text-strong-950">stripe.com</span></>} defaultOpen>
+            <OutputBox
+              title="Top Findings"
+              overall={85}
+              ux={78}
+              ui={91}
+              suggestions={[
+                { priority: 'critical', text: 'Tighten the hero value proposition — lead with the outcome, not the mechanism.' },
+                { priority: 'important', text: 'Add clearer segment-specific CTAs within each use-case section.' },
+                { priority: 'improvement', text: 'Consider tightening vertical rhythm between sections for a calmer scroll.' },
+              ]}
+            />
+          </Dropdown>
+          <Dropdown level="h2" score={85} title="UX" description="Clear conversion funnel from hero CTA to product showcase, use-case sections, trust signals, and final CTAs.">
+            <OutputBox title="Visual hierarchy" overall={78} suggestions={[{ priority: 'important', text: 'Increase contrast on secondary CTAs.' }]} />
+          </Dropdown>
         </div>
 
         <div className="flex flex-col gap-2">

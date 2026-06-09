@@ -62,6 +62,7 @@
      key, and Tailwind won't generate `bg-primary-base` next to `--color-primary`. */
   --color-brand-base: #ff3500;
   --color-brand-dark: #b02100;
+  --color-brand-lighter: #fff0eb;
   /* Bento surfaces + badge */
   --color-bg-page: #ededed;
   --color-bg-panel: #f9f9f9;
