@@ -188,7 +188,7 @@ export async function* runPipeline(
     console.error(`[${store.jobId}] Pipeline failed:`, err.code, err.cause);
     logStep(store.jobId, err.step ?? 'pipeline', 'error', { code: err.code });
     await store.finalize('error', err);
-    yield { event: 'error', data: { step: err.step, code: err.code, message: err.userMessage, retryable: err.retryable } };
+    yield { event: 'error', data: { step: err.step, code: err.code, message: err.userMessage, retryable: err.retryable, debug: process.env.HAWKE_DEBUG_ERRORS === '1' ? String((err.cause as Error)?.stack ?? err.cause ?? '').slice(0, 700) : undefined } };
   } finally {
     clearTimeout(timeoutId);
   }
