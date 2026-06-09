@@ -6,7 +6,9 @@ import type { ReportT } from '@/lib/schemas/report';
 import { Dropdown } from './dropdown';
 import { OutputBox } from './output-box';
 import { SectionBox, type BoxSuggestion } from './section-box';
+import { AiVisibilityBox } from './ai-visibility-box';
 import type { SuggestionPriority } from './suggestion-item';
+import type { AiVisibilityT } from '@/lib/schemas/report';
 
 const panel = 'bg-bg-panel rounded-2xl';
 const gutter = cn(panel, 'hidden xl:block xl:flex-1');
@@ -45,6 +47,14 @@ function groupSummary(report: ReportT, dims: DimKey[]): string {
     .slice(0, 2);
   return recs.length ? truncate(recs.join('; '), 230) : 'No priority suggestions for this group.';
 }
+
+const AI_SIGNALS: [keyof AiVisibilityT['signals'], string][] = [
+  ['structural_clarity', 'Structural Clarity'],
+  ['answerability', 'Answerability'],
+  ['factual_density', 'Factual Density'],
+  ['metadata_quality', 'Metadata Quality'],
+  ['entity_clarity', 'Entity Clarity'],
+];
 
 function DimensionGrid({ report, dims }: { report: ReportT; dims: DimKey[] }) {
   return (
@@ -152,6 +162,23 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
                 })}
               </div>
             </Dropdown>
+
+            {/* 3. AI Visibility (additive module) */}
+            {report.ai_visibility && (
+              <Dropdown title="AI Visibility">
+                <AiVisibilityBox
+                  score={report.ai_visibility.ai_visibility_score}
+                  summary={report.ai_visibility.summary}
+                  signals={AI_SIGNALS.map(([key, heading]) => ({
+                    heading,
+                    suggestions: report.ai_visibility!.signals[key].suggestions.map((s) => ({
+                      priority: s.priority,
+                      text: s.text,
+                    })),
+                  }))}
+                />
+              </Dropdown>
+            )}
           </div>
         </div>
         <div className={gutter} />

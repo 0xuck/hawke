@@ -140,6 +140,26 @@ export const MergedSection = z.object({
   ux_suggestions: z.array(Finding).default([]),
 });
 
+// AI Visibility module — proxy analysis of how well an AI answer engine can read,
+// parse, and cite the page. One signal per axis; suggestions reuse Finding.
+export const AiSignal = z.object({
+  score: z.number().int().min(0).max(100),
+  reasoning: z.string(),
+  suggestions: z.array(Finding),
+});
+
+export const AiVisibility = z.object({
+  ai_visibility_score: z.number().int().min(0).max(100),
+  summary: z.string(),
+  signals: z.object({
+    structural_clarity: AiSignal,
+    answerability: AiSignal,
+    factual_density: AiSignal,
+    metadata_quality: AiSignal,
+    entity_clarity: AiSignal,
+  }),
+});
+
 export const Report = z.object({
   jobId: z.string(),
   url: z.string().url(),
@@ -160,6 +180,8 @@ export const Report = z.object({
   }),
   dimensions: Dimensions,
   sections: z.array(MergedSection),
+  // AI Visibility module output (null if the module didn't run / failed).
+  ai_visibility: AiVisibility.nullable().default(null),
   // True when the page likely didn't fully render: below-fold sections may be
   // missing or cut — treat framing as low-confidence.
   incompleteCapture: z.boolean().default(false),
@@ -178,4 +200,6 @@ export type UIUXAnalysisT = z.infer<typeof UIUXAnalysis>;
 export type UIUXSectionScoreT = z.infer<typeof UIUXSectionScore>;
 export type MergedSectionT = z.infer<typeof MergedSection>;
 export type FindingT = z.infer<typeof Finding>;
+export type AiSignalT = z.infer<typeof AiSignal>;
+export type AiVisibilityT = z.infer<typeof AiVisibility>;
 export type ReportT = z.infer<typeof Report>;

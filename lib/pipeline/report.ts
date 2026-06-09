@@ -109,6 +109,7 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
     },
     dimensions: input.analysis.dimensions,
     sections,
+    ai_visibility: null,
     incompleteCapture: input.incompleteCapture,
     disclaimer: DISCLAIMER,
   };
@@ -165,6 +166,7 @@ export function buildReportFromSlices(input: BuildReportFromSlicesInput): Report
     },
     dimensions: input.analysis.dimensions,
     sections,
+    ai_visibility: null,
     incompleteCapture: input.incompleteCapture,
     disclaimer: DISCLAIMER,
   };
@@ -192,6 +194,7 @@ export function buildReport(input: BuildReportInput): ReportT {
       navigation: input.uiux.navigation,
     },
     sections: mergeSections(input.content.sections, input.uiux.sections),
+    ai_visibility: null,
     incompleteCapture: input.incompleteCapture ?? false,
     disclaimer: DISCLAIMER,
   };

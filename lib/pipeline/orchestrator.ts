@@ -1,7 +1,7 @@
 import { JobStore } from '@/lib/storage/job-store';
 import { scrape, type ScrapedPage } from './scrape';
 import { parsePage } from './parse';
-import { runIdentity, runContent, runUIUX, runSections, runSliceVision } from './analyze';
+import { runIdentity, runContent, runUIUX, runSections, runSliceVision, runAIVisibility } from './analyze';
 import { scrapePlaywright } from './scrape-playwright';
 import { buildReport, buildReportFromSections, buildReportFromSlices } from './report';
 import { buildSections } from './sections';
@@ -97,6 +97,11 @@ export async function* runPipeline(
     const secStart = Date.now();
     const meta = { title: scraped.metadata.title, description: scraped.metadata.description };
 
+    // AI Visibility (Prompt 4) runs in parallel with the main analysis — additive and
+    // non-fatal: a failure leaves ai_visibility null without breaking the core report.
+    const aiVisibilityP = runAIVisibility(scraped, calibration, strippedHtml, store, aborter.signal)
+      .catch((e) => { console.error(`[${store.jobId}] AI visibility failed:`, e); return null; });
+
     let report;
     if (engine === 'playwright') {
       // Slice-vision: Claude segments the page itself from ordered full-res tiles.
@@ -155,6 +160,9 @@ export async function* runPipeline(
       });
       logStep(store.jobId, 'sections', 'fallback-done', { durationMs: Date.now() - secStart });
     }
+
+    report.ai_visibility = await aiVisibilityP;
+    logStep(store.jobId, 'ai-visibility', report.ai_visibility ? 'done' : 'skipped', report.ai_visibility ? { score: report.ai_visibility.ai_visibility_score } : {});
 
     yield { event: 'step', data: { step: 'content', status: 'done', durationMs: Date.now() - secStart } };
     yield { event: 'step', data: { step: 'uiux', status: 'done', durationMs: Date.now() - secStart } };

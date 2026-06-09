@@ -82,12 +82,13 @@ export class JobStore {
   }
 
   async writePrompt(
-    name: 'identity' | 'content' | 'uiux',
+    name: 'identity' | 'content' | 'uiux' | 'ai-visibility',
     request: { system: string; user: string; screenshotPath: string },
     response: unknown,
   ): Promise<void> {
-    const slot = { identity: '1-identity', content: '2-content', uiux: '3-uiux' }[name];
+    const slot = { identity: '1-identity', content: '2-content', uiux: '3-uiux', 'ai-visibility': '4-ai-visibility' }[name];
     const dir = path.join(this.rootDir, '03-prompts', slot);
+    await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(path.join(dir, 'request.json'), JSON.stringify(request, null, 2));
     await fs.writeFile(path.join(dir, 'response.json'), JSON.stringify(response, null, 2));
   }

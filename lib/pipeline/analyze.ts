@@ -7,11 +7,14 @@ import {
   UIUXAnalysis, type UIUXAnalysisT,
   SectionsAnalysis, type SectionsAnalysisT,
   SliceAnalysis, type SliceAnalysisT,
+  AiVisibility, type AiVisibilityT,
 } from '@/lib/schemas/report';
 import { buildSections, type DomSection } from './sections';
 import { sliceImage } from './slice-image';
+import { detectStructuredData } from './structured-data';
 import { SECTIONS_SYSTEM, buildSectionsUserText } from '@/lib/prompts/sections';
 import { SLICE_SYSTEM, buildSliceUserText } from '@/lib/prompts/slice-vision';
+import { AI_VISIBILITY_SYSTEM, buildAiVisibilityUserText } from '@/lib/prompts/ai-visibility';
 import type { TechnicalMetrics } from '@/lib/schemas/metrics';
 import type { ScrapedPage } from './scrape';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
@@ -207,6 +210,40 @@ export async function runSliceVision(
     analysis,
   );
   return analysis;
+}
+
+/**
+ * AI Visibility (Prompt 4) — proxy analysis of how readable/citable the page is to an AI
+ * answer engine. Reuses the same scrape output; runs in parallel with the main analysis.
+ */
+export async function runAIVisibility(
+  scraped: ScrapedPage,
+  calibration: CalibrationT,
+  strippedHtml: string,
+  store: JobStore,
+  signal?: AbortSignal,
+): Promise<AiVisibilityT> {
+  const structuredData = detectStructuredData(scraped.rawHtml);
+  const userText = buildAiVisibilityUserText({
+    calibration,
+    metadata: scraped.metadata,
+    strippedHtmlExcerpt: excerptHtml(strippedHtml),
+    structuredData,
+  });
+  const response = await callClaude({
+    system: AI_VISIBILITY_SYSTEM,
+    userText,
+    screenshot: scraped.screenshot,
+    schema: AiVisibility,
+    step: 'uiux',
+    signal,
+  });
+  await store.writePrompt(
+    'ai-visibility',
+    { system: AI_VISIBILITY_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
+    response,
+  );
+  return response;
 }
 
 interface ClaudeCallArgs<T> {
