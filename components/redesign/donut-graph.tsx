@@ -54,11 +54,7 @@ export function DonutGraph({ value, size = 90, thickness, label, className }: Do
           {v}
         </span>
       </div>
-      {label && (
-        <span className="font-display text-text-soft-400" style={{ fontSize: Math.round(size * 0.133) }}>
-          {label}
-        </span>
-      )}
+      {label && <span className="font-display text-[12px] leading-none text-text-soft-400">{label}</span>}
     </div>
   );
 }

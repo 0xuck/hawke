@@ -11,64 +11,95 @@ const gutter = cn(panel, 'hidden xl:block xl:flex-1');
 
 type S = { priority: SuggestionPriority; text: string };
 
-interface SectionBox {
+interface DimensionBox {
   title: string;
   overall: number;
-  ux?: number;
-  ui?: number;
+  description: string;
   suggestions: S[];
 }
 interface Section {
   name: string;
   score: number;
   description: string;
-  boxes: SectionBox[];
+  boxes: DimensionBox[];
 }
 
 const FINDINGS: S[] = [
-  { priority: 'critical', text: "Lead the hero with the outcome, not the mechanism — the current headline buries the value proposition below the fold." },
-  { priority: 'critical', text: 'Add a single, unmistakable primary CTA above the fold; the three competing buttons split intent.' },
-  { priority: 'important', text: 'Surface social proof (logos, metrics) earlier to build trust before the pricing section.' },
-  { priority: 'important', text: 'Tighten segment-specific CTAs within each use-case block for faster conversion.' },
-  { priority: 'improvement', text: 'Calmer vertical rhythm between sections would make the long scroll feel less dense.' },
+  { priority: 'critical', text: "Lead the hero with the outcome, not the mechanism — the value proposition currently sits below the fold." },
+  { priority: 'critical', text: 'Collapse the three competing hero buttons into one primary + one ghost action.' },
+  { priority: 'important', text: 'Surface social proof (logos, metrics) earlier to build trust before pricing.' },
+  { priority: 'important', text: 'Tighten segment-specific CTAs within each use-case block.' },
+  { priority: 'improvement', text: 'A calmer vertical rhythm between sections would make the long scroll feel less dense.' },
 ];
 
 const SECTIONS: Section[] = [
   {
-    name: 'UI / UX',
+    name: 'UI / UX Analysis',
     score: 82,
     description:
-      'Clear conversion funnel from hero CTA to product showcase, use-case sections, trust signals, and final CTAs. Multiple entry points serve different segments.',
+      'Strong visual hierarchy and a clear conversion funnel. A few competing CTAs and tight spacing in places are the main things holding it back.',
     boxes: [
-      { title: 'Visual hierarchy', overall: 78, suggestions: [
-        { priority: 'important', text: 'Increase contrast on secondary CTAs so the primary action stays dominant.' },
-        { priority: 'improvement', text: 'Reduce competing accent colours in the feature grid.' },
-      ] },
-      { title: 'CTA clarity', overall: 71, suggestions: [
-        { priority: 'critical', text: 'Collapse the three hero buttons into one primary + one ghost action.' },
-        { priority: 'important', text: 'Repeat the primary CTA after the pricing section.' },
-      ] },
-      { title: 'Whitespace', overall: 88, suggestions: [
-        { priority: 'improvement', text: 'Slightly more breathing room around the testimonial block.' },
-      ] },
-      { title: 'Navigation', overall: 84, suggestions: [
-        { priority: 'important', text: 'Make the sticky nav condense on scroll to free vertical space.' },
-      ] },
+      {
+        title: 'Visual hierarchy',
+        overall: 78,
+        description:
+          'The eye lands on the hero headline first, but secondary CTAs compete with the primary action just below the fold.',
+        suggestions: [
+          { priority: 'important', text: 'Increase contrast on secondary CTAs so the primary action stays dominant.' },
+          { priority: 'improvement', text: 'Reduce the number of competing accent colours in the feature grid.' },
+        ],
+      },
+      {
+        title: 'CTA clarity',
+        overall: 71,
+        description: 'Three hero buttons split intent; the primary action is not visually dominant.',
+        suggestions: [
+          { priority: 'critical', text: 'Collapse the hero buttons into one primary + one ghost action.' },
+          { priority: 'important', text: 'Repeat the primary CTA again after the pricing section.' },
+        ],
+      },
+      {
+        title: 'Whitespace',
+        overall: 88,
+        description: 'Generous, even rhythm overall; only the testimonial block feels slightly cramped.',
+        suggestions: [{ priority: 'improvement', text: 'Add a little more breathing room around the testimonial block.' }],
+      },
+      {
+        title: 'Navigation',
+        overall: 84,
+        description: 'Clear and discoverable, but the nav stays full-height on scroll and costs vertical space.',
+        suggestions: [{ priority: 'important', text: 'Condense the sticky nav on scroll to free up vertical space.' }],
+      },
     ],
   },
   {
-    name: 'Content',
+    name: 'Content Analysis',
     score: 79,
     description:
-      'Messaging is benefit-led but occasionally leans on jargon. The funnel logic is sound; the value proposition needs to land faster.',
+      'Benefit-led messaging with sound funnel logic. The value proposition needs to land faster and shed some jargon.',
     boxes: [
-      { title: 'Message hierarchy', overall: 75, suggestions: [
-        { priority: 'critical', text: 'Front-load the outcome in the H1; move the mechanism to the subhead.' },
-        { priority: 'improvement', text: 'Trim adjectives in the feature descriptions.' },
-      ] },
-      { title: 'Funnel logic', overall: 83, suggestions: [
-        { priority: 'important', text: 'Add a mid-funnel qualification step before the final CTA.' },
-      ] },
+      {
+        title: 'Funnel logic',
+        overall: 83,
+        description:
+          'Clear path from value prop → capabilities → social proof → conversion. Multiple entry points serve different segments.',
+        suggestions: [{ priority: 'important', text: 'Add a mid-funnel qualification step before the final CTA.' }],
+      },
+      {
+        title: 'Message hierarchy',
+        overall: 75,
+        description: 'The outcome is buried under the mechanism in the H1, so the value takes too long to land.',
+        suggestions: [
+          { priority: 'critical', text: 'Front-load the outcome in the H1; move the mechanism to the subhead.' },
+          { priority: 'improvement', text: 'Trim adjectives in the feature descriptions.' },
+        ],
+      },
+      {
+        title: 'Content completeness',
+        overall: 80,
+        description: 'Covers the core story, but pricing objections are not addressed before the final CTA.',
+        suggestions: [{ priority: 'important', text: 'Add an FAQ / objection-handling block ahead of the final CTA.' }],
+      },
     ],
   },
 ];
@@ -95,27 +126,22 @@ export function ReportDemo({ url = 'stripe.com' }: { url?: string }) {
       <section className="flex min-h-0 flex-1 gap-px">
         <div className={gutter} />
         <div
-          className="no-scrollbar min-h-0 w-full overflow-y-auto xl:w-[1200px] xl:flex-none"
+          className="no-scrollbar min-h-0 w-full overflow-y-auto rounded-t-2xl xl:w-[1200px] xl:flex-none"
           style={{
-            maskImage:
-              'linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%)',
-            WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%)',
+            maskImage: 'linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%)',
           }}
         >
-          <div className="flex flex-col gap-px py-7">
-            <Dropdown
-              defaultOpen
-              title={<>Overall Analysis of <span className="text-text-strong-950">{url}</span></>}
-            >
+          <div className="flex flex-col gap-px pb-8">
+            <Dropdown defaultOpen title={<>Overall Analysis of <span className="text-text-strong-950">{url}</span></>}>
               <OutputBox title="Top Findings" overall={84} ux={82} ui={79} suggestions={FINDINGS} />
             </Dropdown>
 
-            {SECTIONS.map((s) => (
-              <Dropdown key={s.name} level="h2" score={s.score} title={s.name} description={s.description}>
+            {SECTIONS.map((s, i) => (
+              <Dropdown key={s.name} level="h2" score={s.score} title={s.name} description={s.description} defaultOpen={i === 0}>
                 <div className="grid grid-cols-1 gap-px lg:grid-cols-2">
                   {s.boxes.map((box) => (
-                    <OutputBox key={box.title} {...box} />
+                    <OutputBox key={box.title} {...box} suggestionsHeading />
                   ))}
                 </div>
               </Dropdown>
