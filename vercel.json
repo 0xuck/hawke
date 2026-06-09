@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "app/api/analyze/route.ts": {
-      "memory": 1769
+      "memory": 1769,
+      "architecture": "x86_64"
     }
   }
 }
