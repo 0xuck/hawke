@@ -8,7 +8,7 @@ import { WelcomePage } from '@/components/redesign/welcome-page';
 import { LoadingPage } from '@/components/redesign/loading-page';
 import { FLOW_STEPS } from '@/components/redesign/flow-step';
 import { ReportPage } from '@/components/redesign/report-page';
-import { ErrorState } from '@/components/error-state';
+import { ErrorPage } from '@/components/redesign/error-page';
 
 const INITIAL: AnalysisState = { status: 'idle' };
 const ENGINE = 'playwright' as const;
@@ -64,15 +64,11 @@ export default function HomePage() {
 
   if (state.status === 'error') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-bg-page p-8">
-        <ErrorState
-          code={state.code}
-          message={state.message}
-          retryable={state.retryable}
-          onRetry={state.retryable ? () => analyze(state.url) : undefined}
-          onReset={() => dispatch({ type: 'reset' })}
-        />
-      </main>
+      <ErrorPage
+        code={state.code}
+        onRetry={state.url ? () => analyze(state.url) : undefined}
+        onReset={() => dispatch({ type: 'reset' })}
+      />
     );
   }
 

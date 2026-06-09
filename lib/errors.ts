@@ -31,6 +31,31 @@ export const USER_MESSAGES: Record<ErrorCode, string> = {
   [ErrorCode.UNKNOWN]: "Something went wrong. Please try again.",
 };
 
+/** Compact, user-facing identity for each error shown on the error page: a stable 4-digit
+ * code plus a terse reason (e.g. "Error Code: 0220 — Reason: Site too slow"). Codes are
+ * grouped by phase so the number alone hints at where it failed:
+ *   01xx input/URL · 02xx page access · 03xx scraper · 04xx analyzer · 05xx pipeline · 09xx unknown.
+ * Keep reasons to ~3 words. */
+export const ERROR_DISPLAY: Record<ErrorCode, { code: string; reason: string }> = {
+  [ErrorCode.INVALID_URL]:           { code: '0100', reason: 'Invalid URL' },
+  [ErrorCode.UNREACHABLE_URL]:       { code: '0101', reason: 'Site unreachable' },
+  [ErrorCode.BOT_PROTECTION]:        { code: '0200', reason: 'Bot-protected site' },
+  [ErrorCode.LOGIN_WALL]:            { code: '0201', reason: 'Login required' },
+  [ErrorCode.CONTENT_TOO_SPARSE]:    { code: '0210', reason: 'Too little content' },
+  [ErrorCode.SCRAPE_TIMEOUT]:        { code: '0220', reason: 'Site too slow' },
+  [ErrorCode.FIRECRAWL_API_ERROR]:   { code: '0300', reason: 'Scraper unavailable' },
+  [ErrorCode.CLAUDE_API_ERROR]:      { code: '0400', reason: 'Analyzer unavailable' },
+  [ErrorCode.CLAUDE_RATE_LIMIT]:     { code: '0401', reason: 'Rate limited' },
+  [ErrorCode.CLAUDE_SCHEMA_INVALID]: { code: '0410', reason: 'Bad analyzer response' },
+  [ErrorCode.PIPELINE_TIMEOUT]:      { code: '0500', reason: 'Took too long' },
+  [ErrorCode.UNKNOWN]:               { code: '0900', reason: 'Unexpected error' },
+};
+
+/** Resolves any code string (a known ErrorCode or anything else) to its display pair. */
+export function errorDisplay(code: string): { code: string; reason: string } {
+  return ERROR_DISPLAY[code as ErrorCode] ?? ERROR_DISPLAY[ErrorCode.UNKNOWN];
+}
+
 export class PipelineError extends Error {
   constructor(
     public code: ErrorCode,
