@@ -103,10 +103,11 @@ export class JobStore {
   }
 
   // EXPERIMENTAL (section-boundary harness): a real cropped section image per method.
-  async writeCrop(method: string, index: number, buf: Buffer): Promise<void> {
+  // `ext` lets the slice path persist JPEG tiles with a truthful extension.
+  async writeCrop(method: string, index: number, buf: Buffer, ext: 'png' | 'jpg' = 'png'): Promise<void> {
     const dir = path.join(this.rootDir, 'crops');
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, `${method}-${index}.png`), buf);
+    await fs.writeFile(path.join(dir, `${method}-${index}.${ext}`), buf);
   }
 
   async finalize(status: FinalStatus, error?: PipelineError): Promise<void> {

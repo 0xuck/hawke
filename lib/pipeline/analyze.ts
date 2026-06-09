@@ -11,6 +11,7 @@ import {
 } from '@/lib/schemas/report';
 import { buildSections, type DomSection } from './sections';
 import { sliceImage } from './slice-image';
+import { packTilesIntoBatches, mergeSliceAnalyses } from './slice-merge';
 import { detectStructuredData } from './structured-data';
 import { SECTIONS_SYSTEM, buildSectionsUserText } from '@/lib/prompts/sections';
 import { SLICE_SYSTEM, buildSliceUserText } from '@/lib/prompts/slice-vision';
@@ -188,28 +189,44 @@ export async function runSliceVision(
   calibration: CalibrationT,
   store: JobStore,
   signal?: AbortSignal,
-): Promise<SliceAnalysisT> {
+): Promise<{ analysis: SliceAnalysisT; truncated: boolean }> {
   const fullBuf = scraped.screenshotFull ?? scraped.screenshot;
   const tiles = await sliceImage(fullBuf);
-  const images = tiles.map((buf, i) => ({ label: `Part ${i + 1} of ${tiles.length}`, buf }));
   for (let i = 0; i < tiles.length; i++) {
-    await store.writeCrop('tile', i, tiles[i]);
+    await store.writeCrop('tile', i, tiles[i], 'jpg');
   }
-  const userText = buildSliceUserText(calibration, tiles.length);
-  const analysis = await callClaudeImages({
-    system: SLICE_SYSTEM,
-    userText,
-    images,
-    schema: SliceAnalysis,
-    step: 'uiux',
-    signal,
-  });
+
+  // A short page is one batch (one Claude call) — unchanged. An extremely tall page whose
+  // tiles would overflow Anthropic's per-request payload limit is split into contiguous
+  // batches, each its own call, merged afterward. Past the batch cap the tail is dropped.
+  const { batches, truncated, droppedTiles } = packTilesIntoBatches(tiles);
+  if (truncated) {
+    console.warn(`[${store.jobId}] slice-vision: page too tall (${tiles.length} tiles); analyzing first ${batches.length} batches, dropped ${droppedTiles} tiles`);
+  }
+
+  const results = await Promise.all(
+    batches.map((batch, bi) => {
+      const images = batch.map((buf, i) => ({ label: `Part ${i + 1} of ${batch.length}`, buf }));
+      const userText = buildSliceUserText(
+        calibration,
+        batch.length,
+        batches.length > 1 ? { index: bi + 1, total: batches.length } : undefined,
+      );
+      return callClaudeImages({ system: SLICE_SYSTEM, userText, images, schema: SliceAnalysis, step: 'uiux', signal })
+        .then((analysis) => ({ analysis, userText }));
+    }),
+  );
+
+  const analysis = mergeSliceAnalyses(results.map((r) => r.analysis));
+  const promptUser = results.length === 1
+    ? results[0].userText
+    : results.map((r, i) => `--- batch ${i + 1}/${results.length} ---\n${r.userText}`).join('\n\n');
   await store.writePrompt(
     'uiux',
-    { system: SLICE_SYSTEM, user: userText, screenshotPath: store.screenshotPath() },
+    { system: SLICE_SYSTEM, user: promptUser, screenshotPath: store.screenshotPath() },
     analysis,
   );
-  return analysis;
+  return { analysis, truncated };
 }
 
 /**

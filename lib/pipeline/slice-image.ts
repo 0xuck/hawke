@@ -5,6 +5,13 @@ import sharp from 'sharp';
 // detail instead of being squished like one tall full-page image.
 export const SLICE_TILE_PX = 1000;
 
+// Tiles are emitted as JPEG, not PNG. A very tall page (e.g. 0xuck.xyz at ~49k px →
+// 49 tiles) produces ~30 MB of PNG, which base64-encoded overflows Anthropic's ~32 MB
+// per-request payload limit ("Payload Too Large"). JPEG at this quality is ~5-10× smaller
+// with no meaningful loss for reading layout/text — Anthropic downscales every image to
+// ~1.15 MP anyway, so PNG's lossless edge is wasted here.
+export const SLICE_JPEG_QUALITY = 82;
+
 export interface SliceRange { top: number; height: number; }
 
 /** Splits [0, height) into near-equal contiguous tiles, each ≤ tileH, covering the
@@ -22,7 +29,7 @@ export function sliceRanges(height: number, tileH = SLICE_TILE_PX): SliceRange[]
   return ranges;
 }
 
-/** Cuts a full-resolution screenshot into ordered top-to-bottom PNG tiles. */
+/** Cuts a full-resolution screenshot into ordered top-to-bottom JPEG tiles. */
 export async function sliceImage(buf: Buffer, tileH = SLICE_TILE_PX): Promise<Buffer[]> {
   const meta = await sharp(buf).metadata();
   const w = meta.width ?? 0;
@@ -30,7 +37,12 @@ export async function sliceImage(buf: Buffer, tileH = SLICE_TILE_PX): Promise<Bu
   if (w <= 0 || h <= 0) return [];
   const tiles: Buffer[] = [];
   for (const r of sliceRanges(h, tileH)) {
-    tiles.push(await sharp(buf).extract({ left: 0, top: r.top, width: w, height: r.height }).png().toBuffer());
+    tiles.push(
+      await sharp(buf)
+        .extract({ left: 0, top: r.top, width: w, height: r.height })
+        .jpeg({ quality: SLICE_JPEG_QUALITY, mozjpeg: true })
+        .toBuffer(),
+    );
   }
   return tiles;
 }

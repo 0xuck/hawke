@@ -106,7 +106,7 @@ export async function* runPipeline(
     if (engine === 'playwright') {
       // Slice-vision: Claude segments the page itself from ordered full-res tiles.
       logStep(store.jobId, 'sections', 'slice-vision');
-      const analysis = await runSliceVision(scraped, calibration, store, aborter.signal);
+      const { analysis, truncated } = await runSliceVision(scraped, calibration, store, aborter.signal);
       report = buildReportFromSlices({
         jobId: store.jobId,
         url,
@@ -117,9 +117,11 @@ export async function* runPipeline(
         calibration,
         technical_metrics: metrics,
         analysis,
-        incompleteCapture: scraped.incompleteCapture,
+        // A page split past the batch cap had its tail dropped — flag the report as a
+        // partial capture so its framing is treated as low-confidence.
+        incompleteCapture: scraped.incompleteCapture || truncated,
       });
-      logStep(store.jobId, 'sections', 'slice-done', { durationMs: Date.now() - secStart, sections: analysis.sections.length });
+      logStep(store.jobId, 'sections', 'slice-done', { durationMs: Date.now() - secStart, sections: analysis.sections.length, truncated });
     } else if (buildSections(scraped.domBlocks).length >= 2) {
       const { sections: domSections, analysis } = await runSections(scraped, calibration, store, aborter.signal);
       report = buildReportFromSections({
