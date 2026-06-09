@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { LinkInput } from '@/components/redesign/link-input';
 import { Button } from '@/components/redesign/button';
 import { FlowStep, FLOW_STEPS } from '@/components/redesign/flow-step';
+import { DonutGraph } from '@/components/redesign/donut-graph';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -47,6 +48,23 @@ export default function RedesignPreview() {
         <Row label="Button — disabled">
           <Button disabled>Learn now</Button>
         </Row>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-text-sub-600">Donut graph</span>
+          <div className="flex items-end gap-6">
+            <DonutGraph value={25} />
+            <DonutGraph value={50} />
+            <DonutGraph value={85} />
+            <DonutGraph value={100} />
+            <div className="flex flex-col items-center gap-2">
+              <DonutGraph value={100} label="Overall" />
+              <div className="flex gap-3">
+                <DonutGraph value={25} size={42} label="UX" />
+                <DonutGraph value={25} size={42} label="UI" />
+              </div>
+            </div>
+          </div>
+        </div>
 
         <div className="flex flex-col gap-2">
           <span className="text-xs font-medium text-text-sub-600">Flow — scrape/analyze steps</span>
