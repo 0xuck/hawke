@@ -15,6 +15,14 @@ interface MetaJson {
 
 const ROOT = path.join(process.cwd(), 'data', 'jobs');
 
+// Local debug artifacts (raw HTML, prompts, crops, screenshots) are inspection-only — the
+// pipeline carries every buffer it needs in memory. We write them to disk in development so
+// the section-boundary harness and `/compare` keep working, but NEVER in production: Vercel's
+// filesystem is read-only outside /tmp, and the persisted product (report.json) lives in Blob.
+// Set HAWKE_DEBUG_ARTIFACTS=1 to force-enable them anywhere.
+const PERSIST_ARTIFACTS =
+  process.env.HAWKE_DEBUG_ARTIFACTS === '1' || process.env.NODE_ENV !== 'production';
+
 export class JobStore {
   private constructor(
     public readonly jobId: string,
@@ -27,6 +35,8 @@ export class JobStore {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const jobId = `${stamp}_${slug}`;
     const rootDir = path.join(ROOT, jobId);
+    if (!PERSIST_ARTIFACTS) return new JobStore(jobId, rootDir, url);
+
     await fs.mkdir(rootDir, { recursive: true });
     await fs.mkdir(path.join(rootDir, '01-scrape'), { recursive: true });
     await fs.mkdir(path.join(rootDir, '02-parse'), { recursive: true });
@@ -63,6 +73,7 @@ export class JobStore {
     strippedHtml: string,
     opts?: { fullResDisplay?: boolean },
   ): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     const dir = path.join(this.rootDir, '01-scrape');
     const display = opts?.fullResDisplay && scraped.screenshotFull ? scraped.screenshotFull : scraped.screenshot;
     await fs.writeFile(path.join(dir, 'screenshot.png'), display);
@@ -75,6 +86,7 @@ export class JobStore {
   }
 
   async writeMetrics(metrics: unknown): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     await fs.writeFile(
       path.join(this.rootDir, '02-parse', 'metrics.json'),
       JSON.stringify(metrics, null, 2),
@@ -86,6 +98,7 @@ export class JobStore {
     request: { system: string; user: string; screenshotPath: string },
     response: unknown,
   ): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     const slot = { identity: '1-identity', content: '2-content', uiux: '3-uiux', 'ai-visibility': '4-ai-visibility' }[name];
     const dir = path.join(this.rootDir, '03-prompts', slot);
     await fs.mkdir(dir, { recursive: true });
@@ -94,23 +107,27 @@ export class JobStore {
   }
 
   async writeReport(report: unknown): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     await fs.writeFile(path.join(this.rootDir, 'report.json'), JSON.stringify(report, null, 2));
   }
 
   // EXPERIMENTAL (section-boundary harness): per-job comparison data for the methods.
   async writeExperiment(data: unknown): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     await fs.writeFile(path.join(this.rootDir, 'sections-experiment.json'), JSON.stringify(data, null, 2));
   }
 
   // EXPERIMENTAL (section-boundary harness): a real cropped section image per method.
   // `ext` lets the slice path persist JPEG tiles with a truthful extension.
   async writeCrop(method: string, index: number, buf: Buffer, ext: 'png' | 'jpg' = 'png'): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     const dir = path.join(this.rootDir, 'crops');
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(path.join(dir, `${method}-${index}.${ext}`), buf);
   }
 
   async finalize(status: FinalStatus, error?: PipelineError): Promise<void> {
+    if (!PERSIST_ARTIFACTS) return;
     const metaPath = path.join(this.rootDir, 'meta.json');
     const meta: MetaJson = JSON.parse(await fs.readFile(metaPath, 'utf-8'));
     meta.status = status;

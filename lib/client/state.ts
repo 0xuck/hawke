@@ -19,7 +19,7 @@ export type AnalysisState =
   | { status: 'analyzing'; jobId?: string; url: string; steps: Steps;
       partial: { calibration?: CalibrationT; content?: ContentAnalysisT;
                  uiux?: UIUXAnalysisT; screenshotUrl?: string; title?: string } }
-  | { status: 'complete'; report: ReportT }
+  | { status: 'complete'; report: ReportT; permalink?: string }
   | { status: 'error'; code: string; message: string; step?: StepName; retryable: boolean; url: string };
 
 export type Action =
@@ -27,7 +27,7 @@ export type Action =
   | { type: 'job_started'; jobId: string; url: string }
   | { type: 'step_started'; step: StepName }
   | { type: 'step_done'; step: StepName; durationMs?: number; result?: unknown; preview?: unknown }
-  | { type: 'complete'; report: ReportT }
+  | { type: 'complete'; report: ReportT; permalink?: string }
   | { type: 'error'; code: string; message: string; step?: StepName; retryable?: boolean }
   | { type: 'reset' };
 
@@ -56,7 +56,7 @@ export function reducer(state: AnalysisState, action: Action): AnalysisState {
       return { ...state, steps: nextSteps, partial: nextPartial };
     }
     case 'complete':
-      return { status: 'complete', report: action.report };
+      return { status: 'complete', report: action.report, permalink: action.permalink };
     case 'error':
       return {
         status: 'error',
@@ -81,7 +81,7 @@ export function sseEventToAction(ev: SseEvent): Action | null {
       if (d.status === 'started') return { type: 'step_started', step: d.step as StepName };
       if (d.status === 'done')    return { type: 'step_done', step: d.step as StepName, durationMs: d.durationMs as number | undefined, result: d.result, preview: d.preview };
       return null;
-    case 'complete': return { type: 'complete', report: d.report as ReportT };
+    case 'complete': return { type: 'complete', report: d.report as ReportT, permalink: d.permalink as string | undefined };
     case 'error':    return { type: 'error', code: d.code as string, message: d.message as string, step: d.step as StepName | undefined, retryable: d.retryable as boolean | undefined };
     default: return null;
   }

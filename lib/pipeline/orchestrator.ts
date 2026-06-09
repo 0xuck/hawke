@@ -1,4 +1,5 @@
 import { JobStore } from '@/lib/storage/job-store';
+import { saveReport } from '@/lib/storage/report-store';
 import { scrape, type ScrapedPage } from './scrape';
 import { parsePage } from './parse';
 import { runIdentity, runContent, runUIUX, runSections, runSliceVision, runAIVisibility } from './analyze';
@@ -169,11 +170,16 @@ export async function* runPipeline(
     yield { event: 'step', data: { step: 'content', status: 'done', durationMs: Date.now() - secStart } };
     yield { event: 'step', data: { step: 'uiux', status: 'done', durationMs: Date.now() - secStart } };
 
-    // 5. Persist
+    // 5. Persist — local debug artifacts (dev only), then the durable product: the report
+    //    JSON to Blob under hawke/<host>/<stamp>/report.json, revisitable at its permalink.
     await store.writeReport(report);
     await store.finalize('success');
-    yield { event: 'complete', data: { report } };
-    logStep(store.jobId, 'pipeline', 'complete', { generalScore: report.overall.general_score });
+    const saved = await saveReport(report).catch((e) => {
+      console.error(`[${store.jobId}] report persist failed:`, e);
+      return null;
+    });
+    yield { event: 'complete', data: { report, permalink: saved?.permalink ?? null } };
+    logStep(store.jobId, 'pipeline', 'complete', { generalScore: report.overall.general_score, permalink: saved?.permalink ?? 'none' });
   } catch (e) {
     const err = e instanceof PipelineError ? e
       : new PipelineError(ErrorCode.UNKNOWN, USER_MESSAGES[ErrorCode.UNKNOWN], undefined, false, e);

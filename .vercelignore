@@ -1,0 +1,7 @@
+# Local-only job artifacts (screenshots, crops, prompts) — never deployed.
+# Persisted reports live in Vercel Blob, not the filesystem.
+/data
+
+# Local env + tooling cruft
+.env*
+/docs
