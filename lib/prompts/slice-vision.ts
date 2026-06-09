@@ -41,14 +41,22 @@ reading order), then return strict JSON per the schema:
    - role: one phrase on its purpose
    - content_score (0-100) + content_reasoning — copy/message quality
    - uiux_score (0-100) + uiux_reasoning — visual design of the section
-   - ui_suggestions: 0-3 SHORT, prioritized suggestions about THIS section's content,
-     copy, and messaging. Each is { priority: critical|important|improvement, text }.
-     Only include a suggestion if it genuinely matters; an excellent section can have 0.
-   - ux_suggestions: 0-3 SHORT, prioritized suggestions about THIS section's visual
-     design / UX (layout, hierarchy, CTAs, spacing). Same shape. 0 if nothing to add.
-2. 8 overall dimensions (0-100 each, reasoning + recs): funnel_logic,
-   message_hierarchy, content_completeness, visual_hierarchy, cta_clarity,
-   whitespace, visual_consistency, navigation.
+   - ui_suggestions: 0-3 prioritized suggestions about THIS section's content, copy, and
+     messaging. Each is { priority: critical|important|improvement, text }, and each
+     names the issue AND the fix in one clear sentence. Only include what genuinely
+     matters; an excellent section can have 0.
+   - ux_suggestions: 0-3 prioritized suggestions about THIS section's visual design / UX
+     (layout, hierarchy, CTAs, spacing). Same shape. 0 if nothing to add.
+2. 8 overall dimensions — funnel_logic, message_hierarchy, content_completeness,
+   visual_hierarchy, cta_clarity, whitespace, visual_consistency, navigation — each with
+   score (0-100), reasoning, and recommendations:
+   - reasoning: a concise assessment of the dimension's current state — what is present
+     and how strong it is. Do NOT dump a numbered list of problems/gaps here.
+   - recommendations: surface each weakness or gap as a self-contained, ACTIONABLE
+     suggestion that names the problem AND proposes the fix and its benefit, as one clear
+     sentence — e.g. "No trust/security messaging or customer testimonials — add them to
+     build credibility, which matters for a financial brand." Advice, not just an
+     observation. 0 recommendations is fine for a genuinely strong dimension.
 3. overall_content_score and overall_uiux_score (0-100 integers).
 4. 3-7 cross-page findings tagged: critical | important | improvement.
 
