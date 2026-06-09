@@ -102,12 +102,16 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
             </div>
           </div>
           <div className={cn(panel, 'flex min-h-[280px] flex-1 items-center justify-center overflow-hidden p-8')}>
-            <Image
-              src="/redesign/hawke-mark.svg"
-              alt="Loading"
-              width={72}
-              height={58}
-              className="h-[58px] w-[72px] animate-[hawke-pulse_1.6s_ease-in-out_infinite] motion-reduce:animate-none"
+            <video
+              src="/redesign/loading.mp4"
+              width={100}
+              height={100}
+              autoPlay
+              loop
+              muted
+              playsInline
+              aria-hidden
+              className="size-[100px] object-contain"
             />
           </div>
         </div>
