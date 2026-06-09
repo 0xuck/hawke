@@ -33,7 +33,7 @@ const DIM_LABEL: Record<DimKey, string> = {
 const avg = (ns: number[]) => (ns.length ? Math.round(ns.reduce((a, b) => a + b, 0) / ns.length) : 0);
 const truncate = (s: string, n = 230) =>
   s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…';
-const cleanUrl = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const cleanUrl = (u: string) => u.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
 const firstSentence = (s: string) => (s.match(/^[^.!?]*[.!?]?/)?.[0] ?? s).trim();
 
 /** A very short digest compiled from the group's suggestions: the top recommendation

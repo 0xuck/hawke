@@ -32,12 +32,15 @@ export function Dropdown({ title, description, score, level = 'h1', defaultOpen 
 
   return (
     <div className={cn('flex flex-col gap-px', className)}>
+      {/* The whole header is a click target; the inner button stays the keyboard-accessible
+          control (stops propagation so a button click doesn't double-toggle via the header). */}
       <div
         className={cn(
-          'flex items-center gap-8 rounded-2xl p-6 sm:p-8',
+          'flex cursor-pointer select-none items-center gap-8 rounded-2xl p-6 sm:p-8',
           level === 'h1' && 'max-h-[154px] overflow-hidden',
         )}
         style={{ background: 'linear-gradient(to right, var(--color-bg-panel), var(--color-brand-lighter))' }}
+        onClick={() => setOpen((o) => !o)}
       >
         {score != null && <DonutGraph value={score} className="shrink-0" />}
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
@@ -53,7 +56,11 @@ export function Dropdown({ title, description, score, level = 'h1', defaultOpen 
             <p className="text-base leading-6 tracking-[-0.176px] text-text-strong-950">{description}</p>
           )}
         </div>
-        <FormHeaderButton open={open} aria-controls={bodyId} onClick={() => setOpen((o) => !o)} />
+        <FormHeaderButton
+          open={open}
+          aria-controls={bodyId}
+          onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+        />
       </div>
 
       <div
