@@ -112,7 +112,10 @@ export const SliceSectionScore = z.object({
   content_reasoning: z.string(),
   uiux_score: z.number().int().min(0).max(100),
   uiux_reasoning: z.string(),
-  note: z.string(),
+  // Per-section, priority-tagged suggestions split by axis (0-3 each). Reuses Finding
+  // so it adds almost nothing to the compiled grammar.
+  ui_suggestions: z.array(Finding),
+  ux_suggestions: z.array(Finding),
 });
 
 export const SliceAnalysis = z.object({
@@ -132,6 +135,9 @@ export const MergedSection = z.object({
   positives: z.array(z.string()),
   negatives: z.array(z.string()),
   suggestions: z.array(z.string()),
+  // Slice-vision: priority-tagged suggestions split by axis (empty on other paths).
+  ui_suggestions: z.array(Finding).default([]),
+  ux_suggestions: z.array(Finding).default([]),
 });
 
 export const Report = z.object({

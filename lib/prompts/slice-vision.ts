@@ -18,7 +18,11 @@ reading order), then return strict JSON per the schema:
    - role: one phrase on its purpose
    - content_score (0-100) + content_reasoning — copy/message quality
    - uiux_score (0-100) + uiux_reasoning — visual design of the section
-   - note: one short line combining the key positive/negative/suggestion
+   - ui_suggestions: 0-3 SHORT, prioritized suggestions about THIS section's content,
+     copy, and messaging. Each is { priority: critical|important|improvement, text }.
+     Only include a suggestion if it genuinely matters; an excellent section can have 0.
+   - ux_suggestions: 0-3 SHORT, prioritized suggestions about THIS section's visual
+     design / UX (layout, hierarchy, CTAs, spacing). Same shape. 0 if nothing to add.
 2. 8 overall dimensions (0-100 each, reasoning + recs): funnel_logic,
    message_hierarchy, content_completeness, visual_hierarchy, cta_clarity,
    whitespace, visual_consistency, navigation.

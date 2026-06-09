@@ -21,6 +21,8 @@ export function mergeSections(content: ContentSectionT[], uiux: UIUXSectionScore
       positives: c.positives,
       negatives: c.negatives,
       suggestions: c.suggestions,
+      ui_suggestions: [],
+      ux_suggestions: [],
     };
   });
 }
@@ -80,6 +82,8 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
       positives: [],
       negatives: [],
       suggestions: s.note ? [s.note] : [],
+      ui_suggestions: [],
+      ux_suggestions: [],
     };
   });
   const content_score = input.analysis.overall_content_score;
@@ -134,7 +138,9 @@ export function buildReportFromSlices(input: BuildReportFromSlicesInput): Report
     region: null,
     positives: [],
     negatives: [],
-    suggestions: s.note ? [s.note] : [],
+    suggestions: [],
+    ui_suggestions: s.ui_suggestions,
+    ux_suggestions: s.ux_suggestions,
   }));
   const content_score = input.analysis.overall_content_score;
   const uiux_score = input.analysis.overall_uiux_score;

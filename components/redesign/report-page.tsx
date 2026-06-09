@@ -131,11 +131,11 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
                 {report.sections.map((s, i) => {
                   const ui = s.content?.score ?? 0;
                   const ux = s.uiux?.score ?? 0;
-                  const uiRecs: BoxSuggestion[] = (s.content?.recommendations ?? []).map((text) => ({ priority: 'improvement', text }));
-                  const uxRecs: BoxSuggestion[] = (s.uiux?.recommendations ?? []).map((text) => ({ priority: 'improvement', text }));
-                  // Slice-vision sections carry a single combined note rather than split recs.
-                  const fallback: BoxSuggestion[] = !uiRecs.length && !uxRecs.length
-                    ? s.suggestions.map((text) => ({ priority: 'important' as SuggestionPriority, text }))
+                  const uiSug: BoxSuggestion[] = (s.ui_suggestions ?? []).map((f) => ({ priority: f.priority, text: f.text }));
+                  const uxSug: BoxSuggestion[] = (s.ux_suggestions ?? []).map((f) => ({ priority: f.priority, text: f.text }));
+                  // Fallback for older reports / non-slice paths: a single combined note.
+                  const fallback: BoxSuggestion[] = !uiSug.length && !uxSug.length
+                    ? (s.suggestions ?? []).map((text) => ({ priority: 'important' as SuggestionPriority, text }))
                     : [];
                   return (
                     <SectionBox
@@ -145,8 +145,8 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
                       ui={ui}
                       ux={ux}
                       description={s.content?.reasoning || s.role}
-                      uxSuggestions={uxRecs.length ? uxRecs : fallback}
-                      uiSuggestions={uiRecs}
+                      uxSuggestions={uxSug.length ? uxSug : fallback}
+                      uiSuggestions={uiSug}
                     />
                   );
                 })}
