@@ -7,7 +7,13 @@ const nextConfig: NextConfig = {
   // `require`d — it's extracted at runtime), so force it into the analyze function, which
   // launches it on Vercel.
   outputFileTracingIncludes: {
-    '/api/analyze': ['node_modules/@sparticuz/chromium/**'],
+    // @sparticuz/chromium's binary and playwright-core's runtime data files (e.g.
+    // browsers.json) aren't `require`d, so the tracer misses them — force the whole
+    // packages into the analyze function, which launches the browser on Vercel.
+    '/api/analyze': [
+      'node_modules/@sparticuz/chromium/**',
+      'node_modules/.pnpm/playwright-core@*/node_modules/playwright-core/**',
+    ],
   },
   // Routes that read local debug artifacts at runtime (e.g. /redesign/report, /api/job-image
   // use `process.cwd()/data/...`) make the tracer pull the ENTIRE 600MB+ `data/` tree into
