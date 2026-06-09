@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Page } from 'playwright-core';
 import sharp from 'sharp';
 import { withPage } from './browser';
 import { finishScrape, type RawCapture, type ScrapedPage } from './scrape';

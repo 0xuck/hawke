@@ -1,13 +1,30 @@
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Browser, Page } from 'playwright-core';
 
 // Lazy singleton browser, reused across requests. A fresh context per scrape gives
 // clean isolated state without paying the launch cost every time.
 let browserPromise: Promise<Browser> | null = null;
 
-function getBrowser(): Promise<Browser> {
-  if (!browserPromise) {
-    browserPromise = chromium.launch({ headless: true });
+// On Vercel there's no system Chromium, so launch the brotli-packed @sparticuz/chromium
+// binary through playwright-core (Fluid Compute keeps the instance warm across requests,
+// so the one-time extract/launch cost is amortized). Locally we use the full `playwright`
+// package, which resolves the Chromium that `playwright install` placed in its cache.
+// Both are driven over CDP by the same Playwright API.
+async function launch(): Promise<Browser> {
+  if (process.env.VERCEL) {
+    const { chromium } = await import('playwright-core');
+    const pack = (await import('@sparticuz/chromium')).default;
+    return chromium.launch({
+      executablePath: await pack.executablePath(),
+      args: pack.args,
+      headless: true,
+    });
   }
+  const { chromium } = await import('playwright');
+  return chromium.launch({ headless: true });
+}
+
+function getBrowser(): Promise<Browser> {
+  if (!browserPromise) browserPromise = launch();
   return browserPromise;
 }
 

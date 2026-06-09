@@ -3,7 +3,9 @@ import { encodeSseBytes } from '@/lib/sse';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 220;
+// Headroom for the heavier serverless path: Chromium cold-start + full scroll-through
+// on tall/lazy pages. Under Fluid Compute's 300s ceiling.
+export const maxDuration = 300;
 
 interface Body { url?: string; engine?: string; }
 
