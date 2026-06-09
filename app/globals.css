@@ -66,6 +66,11 @@
   --color-bg-page: #ededed;
   --color-bg-panel: #f9f9f9;
   --color-faded-dark: #262626;
+  /* Suggestion priority dots: critical (red), important (brand), optional (blue) */
+  --color-error-light: #ffc0c5;
+  --color-warning-light: #ffecc0;
+  --color-info-base: #335cff;
+  --color-info-light: #c0d5ff;
 
   /* Display (Sansation) + code-stream (DM Mono) typefaces */
   --font-display: var(--font-sansation), ui-sans-serif, system-ui, sans-serif;

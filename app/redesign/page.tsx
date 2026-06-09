@@ -5,6 +5,7 @@ import { LinkInput } from '@/components/redesign/link-input';
 import { Button } from '@/components/redesign/button';
 import { FlowStep, FLOW_STEPS } from '@/components/redesign/flow-step';
 import { DonutGraph } from '@/components/redesign/donut-graph';
+import { OutputBox } from '@/components/redesign/output-box';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -64,6 +65,23 @@ export default function RedesignPreview() {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-text-sub-600">OutputBox</span>
+          <OutputBox
+            title="Top Findings"
+            overall={100}
+            ux={25}
+            ui={25}
+            suggestions={[
+              { priority: 'critical', text: "Consider adding mid-funnel qualification gates (e.g., quiz in 'Tell us about your business' section) to warm leads before final CTA" },
+              { priority: 'critical', text: 'Tighten the hero value proposition — lead with the outcome, not the mechanism.' },
+              { priority: 'important', text: 'Add clearer segment-specific CTAs within each use-case section for faster conversion from target audiences' },
+              { priority: 'important', text: 'Surface social proof above the fold to build trust earlier in the funnel.' },
+              { priority: 'improvement', text: 'Consider tightening vertical rhythm between sections for a calmer scroll.' },
+            ]}
+          />
         </div>
 
         <div className="flex flex-col gap-2">
