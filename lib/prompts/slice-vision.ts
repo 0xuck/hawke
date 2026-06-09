@@ -11,6 +11,29 @@ CRITICAL — DO NOT flag as defects:
   parts as one continuous page, not as separate pages.
 - Hover states, scroll animations, and parallax are not visible in a static capture.
 
+ANALYSE WITH A SENIOR DESIGN-DIRECTOR'S EYE — go beyond describing what is on screen:
+- Sliders/carousels: if a section rotates content (dots, arrows, peeking/edge-clipped
+  cards, a "next" affordance), treat it AS a slider — the visible slide is just one of
+  many. Critique the slider PATTERN and the decision to use one (does rotating content
+  bury the primary offer/CTA? would a static hero or bento convert better?) rather than
+  analysing the single visible slide as if it were the entire hero.
+- Imagery & art direction (weigh this heavily in Visual Consistency): judge the photos
+  and graphics like an art director — is the style consistent (all still-life vs a mix
+  of stock, illustration, and screenshots), is colour grading / tone unified, are the
+  compositions intentional and harmonious? Call out generic, mismatched, or low-craft
+  imagery.
+- Dated utility widgets: question legacy widgets (currency/FX ticker tables, weather,
+  stock crawlers, etc.) against this audience's real habits — do they add genuine value
+  today, or are they outdated clutter? Recommend removing or rethinking ones that do not
+  serve the goal.
+- Do not settle for timid tweaks on weak/dated product displays: small-icon "category
+  grids" often look dated and fail to sell the products. Say so plainly and propose an
+  ambitious modern direction — larger cards with still-life product photography or 3D
+  product renders that put the products front and centre.
+- Same for tired support/help and feature blocks built on oversized generic icons: flag
+  them as dated and recommend modern craft — real-life photography or 3D assets instead
+  of clip-art icons.
+
 Your task — segment the page into its logical sections YOURSELF (top-to-bottom
 reading order), then return strict JSON per the schema:
 1. "sections": in order, for each section you identify:
