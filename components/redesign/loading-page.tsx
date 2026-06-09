@@ -110,8 +110,10 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
               loop
               muted
               playsInline
+              disablePictureInPicture
               aria-hidden
-              className="size-[100px] object-contain"
+              tabIndex={-1}
+              className="pointer-events-none size-[100px] object-contain"
             />
           </div>
         </div>
