@@ -33,7 +33,10 @@ export function Dropdown({ title, description, score, level = 'h1', defaultOpen 
   return (
     <div className={cn('flex flex-col gap-px', className)}>
       <div
-        className="flex items-center gap-8 rounded-2xl p-6 sm:p-8"
+        className={cn(
+          'flex items-center gap-8 rounded-2xl p-6 sm:p-8',
+          level === 'h1' && 'max-h-[154px] overflow-hidden',
+        )}
         style={{ background: 'linear-gradient(to right, var(--color-bg-panel), var(--color-brand-lighter))' }}
       >
         {score != null && <DonutGraph value={score} className="shrink-0" />}

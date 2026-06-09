@@ -32,11 +32,18 @@ const avg = (ns: number[]) => (ns.length ? Math.round(ns.reduce((a, b) => a + b,
 const truncate = (s: string, n = 230) =>
   s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…';
 const cleanUrl = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+const firstSentence = (s: string) => (s.match(/^[^.!?]*[.!?]?/)?.[0] ?? s).trim();
 
-/** Rough summary for a dimension group: the reasoning of its weakest dimension. */
+/** A very short digest compiled from the group's suggestions: the top recommendation
+ * of its two weakest dimensions, condensed to their first clause. */
 function groupSummary(report: ReportT, dims: DimKey[]): string {
-  const weakest = [...dims].sort((a, b) => report.dimensions[a].score - report.dimensions[b].score)[0];
-  return truncate(report.dimensions[weakest].reasoning);
+  const ordered = [...dims].sort((a, b) => report.dimensions[a].score - report.dimensions[b].score);
+  const recs = ordered
+    .map((k) => report.dimensions[k].recommendations[0])
+    .filter(Boolean)
+    .map((r) => truncate(firstSentence(r), 120))
+    .slice(0, 2);
+  return recs.length ? truncate(recs.join('; '), 230) : 'No priority suggestions for this group.';
 }
 
 function DimensionGrid({ report, dims }: { report: ReportT; dims: DimKey[] }) {
