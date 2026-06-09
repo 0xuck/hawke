@@ -13,6 +13,9 @@ async function launch(): Promise<Browser> {
   if (process.env.VERCEL) {
     const { chromium } = await import('playwright-core');
     const pack = (await import('@sparticuz/chromium')).default;
+    // Headless serverless Chromium has no GPU; leaving graphics on makes it crash on the
+    // first page ("Target closed"). @sparticuz already passes --no-sandbox/--disable-dev-shm-usage.
+    pack.setGraphicsMode = false;
     return chromium.launch({
       executablePath: await pack.executablePath(),
       args: pack.args,
