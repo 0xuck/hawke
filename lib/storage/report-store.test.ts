@@ -4,14 +4,10 @@ import os from 'node:os';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportT } from '@/lib/schemas/report';
 
-// We import lazily inside each test so the cwd override below is in effect when
-// the module reads its DATA_ROOT constant.
-async function load() {
-  return await import('./report-store');
-}
-
 const SCORED_ITEM = { score: 50, reasoning: 'ok', recommendations: [] };
 
+// NOTE: hand-rolled fixture — keep field shape in sync with `Report` in lib/schemas/report.ts.
+//       TypeScript will flag missing fields; add new defaults here when the schema grows.
 const FIXTURE: ReportT = {
   jobId: 'fixture',
   url: 'https://example.com/',
@@ -55,16 +51,18 @@ let tmp: string;
 beforeEach(async () => {
   tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'hawke-report-store-'));
   vi.spyOn(process, 'cwd').mockReturnValue(tmp);
-  vi.resetModules(); // force the module to re-read process.cwd()
 });
 afterEach(async () => {
   vi.restoreAllMocks();
   await fs.rm(tmp, { recursive: true, force: true });
 });
 
+// vi.isolateModulesAsync is not available in vitest 4.1.8; we reset the module
+// cache inside each test so the fresh import picks up the cwd spy set in beforeEach.
 describe('saveReport / loadReport (filesystem)', () => {
   it('writes a report under data/reports/<host>/<stamp>/report.json and reads it back', async () => {
-    const { saveReport, loadReport } = await load();
+    vi.resetModules();
+    const { saveReport, loadReport } = await import('./report-store');
     const saved = await saveReport(FIXTURE);
     expect(saved).not.toBeNull();
     expect(saved!.permalink).toMatch(/^\/report\/example\.com\/\d{8}-\d{6}$/);
@@ -78,12 +76,14 @@ describe('saveReport / loadReport (filesystem)', () => {
   });
 
   it('returns null when the report file is missing', async () => {
-    const { loadReport } = await load();
+    vi.resetModules();
+    const { loadReport } = await import('./report-store');
     expect(await loadReport('nope.example', '20260101-000000')).toBeNull();
   });
 
   it('returns null when the JSON on disk does not match the Report schema', async () => {
-    const { loadReport } = await load();
+    vi.resetModules();
+    const { loadReport } = await import('./report-store');
     const dir = path.join(tmp, 'data', 'reports', 'bad.example', '20260101-000000');
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(path.join(dir, 'report.json'), '{"not":"a report"}');
@@ -91,7 +91,8 @@ describe('saveReport / loadReport (filesystem)', () => {
   });
 
   it('writes atomically — no partial file is visible', async () => {
-    const { saveReport } = await load();
+    vi.resetModules();
+    const { saveReport } = await import('./report-store');
     const saved = await saveReport(FIXTURE);
     const stamp = saved!.permalink.split('/').at(-1)!;
     const dir = path.join(tmp, 'data', 'reports', 'example.com', stamp);
