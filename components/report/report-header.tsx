@@ -18,7 +18,7 @@ export function ReportHeader({ report }: { report: ReportT }) {
         </div>
       )}
       {report.screenshotUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- external Firecrawl CDN screenshot, not a static asset
+        // eslint-disable-next-line @next/next/no-img-element -- served from job-image API, not a static asset
         <img
           src={report.screenshotUrl}
           alt={report.metadata.title}

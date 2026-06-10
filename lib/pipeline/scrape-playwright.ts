@@ -180,7 +180,7 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
       if (msg.toLowerCase().includes('timeout')) {
         throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
       }
-      throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
+      throw new PipelineError(ErrorCode.SCRAPE_ERROR, USER_MESSAGES[ErrorCode.SCRAPE_ERROR], 'scrape', true, e);
     }
 
     await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
@@ -246,7 +246,7 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
   });
 }
 
-/** Playwright scrape engine — same `ScrapedPage` contract as the Firecrawl `scrape`. */
+/** Playwright scrape engine — returns `ScrapedPage`. */
 export async function scrapePlaywright(url: string, signal?: AbortSignal): Promise<ScrapedPage> {
   const initial = await pwCapture(url, 600, signal);
   return finishScrape(url, initial, /* allowRetry */ true, (w) => pwCapture(url, w, signal));

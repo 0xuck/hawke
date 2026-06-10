@@ -1,4 +1,4 @@
-import { scrape } from '@/lib/pipeline/scrape';
+import { scrapePlaywright } from '@/lib/pipeline/scrape-playwright';
 import { JobStore } from '@/lib/storage/job-store';
 import { PipelineError } from '@/lib/errors';
 import { validateAndNormalizeUrl } from '@/lib/pipeline/url';
@@ -16,7 +16,7 @@ async function main() {
   try {
     console.log(`Scraping ${normalized}...`);
     const t0 = Date.now();
-    const scraped = await scrape(normalized);
+    const scraped = await scrapePlaywright(normalized);
     const ms = Date.now() - t0;
     await store.writeScrape(
       { screenshot: scraped.screenshot, rawHtml: scraped.rawHtml, metadata: scraped.metadata },
@@ -26,7 +26,6 @@ async function main() {
     console.log(`Done in ${ms}ms`);
     console.log(`HTML size:      ${scraped.rawHtml.length} chars`);
     console.log(`Title:          ${scraped.metadata.title}`);
-    console.log(`Screenshot URL: ${scraped.screenshotUrl}`);
   } catch (e) {
     if (e instanceof PipelineError) {
       await store.finalize('error', e);

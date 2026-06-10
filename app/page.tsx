@@ -11,7 +11,6 @@ import { ReportPage } from '@/components/redesign/report-page';
 import { ErrorPage } from '@/components/redesign/error-page';
 
 const INITIAL: AnalysisState = { status: 'idle' };
-const ENGINE = 'playwright' as const;
 
 // The five Flow steps map 1:1 to these pipeline steps, in order.
 const STEP_ORDER: StepName[] = ['scrape', 'parse', 'identity', 'content', 'uiux'];
@@ -32,7 +31,6 @@ export default function HomePage() {
     dispatch({ type: 'submit', url });
     try {
       await streamAnalyze(url, {
-        engine: ENGINE,
         onEvent: (ev) => {
           const action = sseEventToAction(ev);
           if (action) dispatch(action);

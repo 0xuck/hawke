@@ -180,8 +180,8 @@ export const Report = z.object({
     general_score: z.number().int().min(0).max(100),
     content_score: z.number().int().min(0).max(100),
     uiux_score: z.number().int().min(0).max(100),
-    // Executive summary shown above Top Findings. Empty on report paths that don't
-    // produce one (e.g. the Firecrawl DOM-sections / low-structure fallback).
+    // Executive summary shown above Top Findings. Empty on fallback paths that don't
+    // produce one (e.g. the DOM-sections / low-structure fallback).
     summary: z.string().default(''),
     top_findings: z.array(Finding),
   }),

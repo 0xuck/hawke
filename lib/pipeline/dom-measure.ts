@@ -1,14 +1,14 @@
 import { parseDomBlocks, type DomBlockT } from '@/lib/schemas/dom-blocks';
 
 /**
- * Page-side measurement script run via a Firecrawl `executeJavascript` action.
+ * Page-side measurement script run via Playwright's `page.evaluate()`.
  * Forces lazy-load (scroll through, settle at top), selects major block-level
  * section candidates, filters hidden/sliver/non-full-width nodes, and returns an
  * ordered array of { index, tag, id, className, role, snippet, top, bottom } where
  * top/bottom are fractions of the full page height. Capped at 40 blocks.
  */
 export const SECTION_MEASURE_SCRIPT = `(() => {
-  // Measure the page in its natural fully-rendered state (Firecrawl's fullPage
+  // Measure the page in its natural fully-rendered state (the fullPage
   // capture already triggers lazy-load). We deliberately do NOT scroll here:
   // an in-script scroll can trigger runaway lazy-loading.
   // NOTE: document.scrollHeight can be polluted by oversized/off-screen wrappers

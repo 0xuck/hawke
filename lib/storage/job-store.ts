@@ -15,13 +15,10 @@ interface MetaJson {
 
 const ROOT = path.join(process.cwd(), 'data', 'jobs');
 
-// Local debug artifacts (raw HTML, prompts, crops, screenshots) are inspection-only — the
-// pipeline carries every buffer it needs in memory. We write them to disk in development so
-// the section-boundary harness and `/compare` keep working, but NEVER in production: Vercel's
-// filesystem is read-only outside /tmp, and the persisted product (report.json) lives in Blob.
-// Set HAWKE_DEBUG_ARTIFACTS=1 to force-enable them anywhere.
-const PERSIST_ARTIFACTS =
-  process.env.HAWKE_DEBUG_ARTIFACTS === '1' || process.env.NODE_ENV !== 'production';
+// Write debug artifacts (raw HTML, prompts, crops) to disk. Always on — we self-host on a
+// real filesystem. Heavy artifacts are cleaned up by `cleanup()` after a successful analysis.
+// Set HAWKE_DEBUG_ARTIFACTS=0 to disable (e.g. for read-only filesystems).
+const PERSIST_ARTIFACTS = process.env.HAWKE_DEBUG_ARTIFACTS !== '0';
 
 export class JobStore {
   private constructor(
@@ -145,6 +142,28 @@ export class JobStore {
 
   screenshotPath(): string {
     return path.join(this.rootDir, '01-scrape', 'screenshot.png');
+  }
+
+  /**
+   * Removes heavy artifacts (crops, prompt logs, raw HTML, metrics) after a successful
+   * analysis to prevent disk bloat. Keeps report.json, meta.json, and the screenshot
+   * (still served by /api/job-image).
+   */
+  async cleanup(): Promise<void> {
+    try {
+      // Keep screenshot.png in 01-scrape, remove everything else in that dir.
+      const scrapeDir = path.join(this.rootDir, '01-scrape');
+      for (const f of ['raw.html', 'stripped.html', 'metadata.json', 'dom-blocks.json']) {
+        await fs.rm(path.join(scrapeDir, f), { force: true });
+      }
+      const dirs = ['02-parse', '03-prompts', 'crops'];
+      for (const dir of dirs) {
+        await fs.rm(path.join(this.rootDir, dir), { recursive: true, force: true });
+      }
+      await fs.rm(path.join(this.rootDir, 'sections-experiment.json'), { force: true });
+    } catch {
+      // Non-fatal — cleanup is best-effort.
+    }
   }
 }
 

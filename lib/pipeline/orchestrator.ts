@@ -1,13 +1,12 @@
 import { JobStore } from '@/lib/storage/job-store';
 import { saveReport } from '@/lib/storage/report-store';
-import { scrape, type ScrapedPage } from './scrape';
+import { incrementAnalyses } from '@/lib/admin/stats';
+import { type ScrapedPage } from './scrape';
 import { parsePage } from './parse';
 import { runIdentity, runContent, runUIUX, runSections, runSliceVision, runAIVisibility } from './analyze';
 import { scrapePlaywright } from './scrape-playwright';
 import { buildReport, buildReportFromSections, buildReportFromSlices } from './report';
 import { buildSections } from './sections';
-
-export type ScrapeEngine = 'firecrawl' | 'playwright';
 import { validateAndNormalizeUrl } from './url';
 import { ErrorCode, PipelineError, USER_MESSAGES, type StepName } from '@/lib/errors';
 import type { SseEvent } from '@/lib/sse';
@@ -25,10 +24,8 @@ function logStep(jobId: string, step: string, status: string, extra: Record<stri
 
 export async function* runPipeline(
   rawUrl: string,
-  opts?: { engine?: ScrapeEngine },
 ): AsyncGenerator<SseEvent> {
-  const engine: ScrapeEngine = opts?.engine === 'playwright' ? 'playwright' : 'firecrawl';
-  const scrapeFn = engine === 'playwright' ? scrapePlaywright : scrape;
+  const scrapeFn = scrapePlaywright;
   let url: string;
   try {
     url = validateAndNormalizeUrl(rawUrl);
@@ -57,13 +54,8 @@ export async function* runPipeline(
     const parsed = parsePage(scraped.rawHtml);
     strippedHtml = parsed.strippedHtml;
     metrics = parsed.metrics;
-    // Playwright serves screenshot.png as the report's display image (no CDN URL);
-    // store the full-res capture there so it isn't a vision-downscaled thumbnail.
-    await store.writeScrape(scraped, strippedHtml, { fullResDisplay: engine === 'playwright' });
-    // Playwright has no CDN screenshot URL; serve the stored screenshot locally.
-    const displayScreenshotUrl = engine === 'playwright'
-      ? `/api/job-image?job=${store.jobId}`
-      : scraped.screenshotUrl;
+    await store.writeScrape(scraped, strippedHtml, { fullResDisplay: true });
+    const displayScreenshotUrl = `/api/job-image?job=${store.jobId}`;
     yield {
       event: 'step',
       data: {
@@ -106,10 +98,11 @@ export async function* runPipeline(
       .catch((e) => { console.error(`[${store.jobId}] AI visibility failed:`, e); return null; });
 
     let report;
-    if (engine === 'playwright') {
-      // Slice-vision: Claude segments the page itself from ordered full-res tiles.
-      logStep(store.jobId, 'sections', 'slice-vision');
-      const { analysis, truncated } = await runSliceVision(scraped, calibration, store, aborter.signal);
+    // Slice-vision: Claude segments the page itself from ordered full-res tiles.
+    logStep(store.jobId, 'sections', 'slice-vision');
+    const sliceResult = await runSliceVision(scraped, calibration, store, aborter.signal);
+    if (sliceResult) {
+      const { analysis, truncated } = sliceResult;
       report = buildReportFromSlices({
         jobId: store.jobId,
         url,
@@ -120,8 +113,6 @@ export async function* runPipeline(
         calibration,
         technical_metrics: metrics,
         analysis,
-        // A page split past the batch cap had its tail dropped — flag the report as a
-        // partial capture so its framing is treated as low-confidence.
         incompleteCapture: scraped.incompleteCapture || truncated,
       });
       logStep(store.jobId, 'sections', 'slice-done', { durationMs: Date.now() - secStart, sections: analysis.sections.length, truncated });
@@ -172,14 +163,16 @@ export async function* runPipeline(
     yield { event: 'step', data: { step: 'content', status: 'done', durationMs: Date.now() - secStart } };
     yield { event: 'step', data: { step: 'uiux', status: 'done', durationMs: Date.now() - secStart } };
 
-    // 5. Persist — local debug artifacts (dev only), then the durable product: the report
-    //    JSON to Blob under hawke/<host>/<stamp>/report.json, revisitable at its permalink.
+    // 5. Persist report, then clean up heavy artifacts (crops, raw HTML, prompts).
     await store.writeReport(report);
     await store.finalize('success');
     const saved = await saveReport(report).catch((e) => {
       console.error(`[${store.jobId}] report persist failed:`, e);
       return null;
     });
+    // Remove heavy artifacts after persist. Screenshot stays for /api/job-image.
+    await store.cleanup();
+    void incrementAnalyses();
     yield { event: 'complete', data: { report, permalink: saved?.permalink ?? null } };
     logStep(store.jobId, 'pipeline', 'complete', { generalScore: report.overall.general_score, permalink: saved?.permalink ?? 'none' });
   } catch (e) {
@@ -188,7 +181,7 @@ export async function* runPipeline(
     console.error(`[${store.jobId}] Pipeline failed:`, err.code, err.cause);
     logStep(store.jobId, err.step ?? 'pipeline', 'error', { code: err.code });
     await store.finalize('error', err);
-    yield { event: 'error', data: { step: err.step, code: err.code, message: err.userMessage, retryable: err.retryable, debug: process.env.HAWKE_DEBUG_ERRORS === '1' ? String((err.cause as Error)?.message ?? err.cause ?? '').slice(-1400) : undefined } };
+    yield { event: 'error', data: { step: err.step, code: err.code, message: err.userMessage, retryable: err.retryable } };
   } finally {
     clearTimeout(timeoutId);
   }

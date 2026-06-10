@@ -3,14 +3,13 @@ import { parseSseBuffer, type SseEvent } from '@/lib/sse';
 export interface AnalyzeOptions {
   onEvent: (ev: SseEvent) => void;
   signal?: AbortSignal;
-  engine?: 'firecrawl' | 'playwright';
 }
 
 export async function streamAnalyze(url: string, opts: AnalyzeOptions): Promise<void> {
   const res = await fetch('/api/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, engine: opts.engine ?? 'firecrawl' }),
+    body: JSON.stringify({ url }),
     signal: opts.signal,
   });
   if (!res.ok || !res.body) {

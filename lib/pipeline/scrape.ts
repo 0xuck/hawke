@@ -1,16 +1,10 @@
-import Firecrawl from '@mendable/firecrawl-js';
 import sharp from 'sharp';
-import { env } from '@/lib/env';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 import { isBotProtected, isLoginWall, MIN_HTML_LENGTH } from './detect';
 import { readPngDimensions } from './png';
-import { SECTION_MEASURE_SCRIPT, readMeasureResult } from './dom-measure';
 import { isLikelyIncomplete, isTruncatedCapture } from './capture-guard';
 import type { DomBlockT } from '@/lib/schemas/dom-blocks';
 
-// One full-page screenshot (format) + a cheap executeJavascript measurement action.
-// Banking/heavy sites can be slow to fully render; give them headroom.
-const SCRAPE_TIMEOUT_MS = 70_000;
 // Longer wait used on the single retry (sparse HTML or too-short render) to give
 // dynamic/lazy content time to load before we capture again.
 const RETRY_WAIT_MS = 9_000;
@@ -22,7 +16,7 @@ const MAX_VISION_EDGE = 7800;
 
 /**
  * Some pages report a `scrollHeight` far larger than their visible content (an
- * oversized/off-screen element), and Firecrawl's fullPage capture then returns a
+ * oversized/off-screen element), and fullPage capture then returns a
  * gigantic mostly-empty screenshot (e.g. 1920×99840) that downscales to an unusable
  * sliver and breaks fraction↔screenshot alignment. When the measured real content
  * height (CSS px, scaled to screenshot px) is much shorter than the capture, crop
@@ -66,8 +60,8 @@ export interface ScrapeMeta {
 }
 
 /** Engine-agnostic raw capture handed to `finishScrape`. A capture provides EITHER a
- * `screenshotUrl` (Firecrawl CDN, fetched later) or an in-memory `screenshotBuffer`
- * (Playwright). Both engines produce the same downstream `ScrapedPage`. */
+ * `screenshotUrl` (external CDN) or an in-memory `screenshotBuffer`
+ * (Playwright). */
 export interface RawCapture {
   html: string;
   metadata: ScrapeMeta;
@@ -100,61 +94,8 @@ export interface ScrapedPage {
   };
 }
 
-let _client: Firecrawl | null = null;
-function client(): Firecrawl {
-  if (!_client) _client = new Firecrawl({ apiKey: env.FIRECRAWL_API_KEY });
-  return _client;
-}
-
-async function fetchScreenshot(url: string): Promise<Buffer> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch screenshot: ${res.status}`);
-  return Buffer.from(await res.arrayBuffer());
-}
-
-export async function scrape(url: string, signal?: AbortSignal): Promise<ScrapedPage> {
-  const initial = await firecrawlScrape(url, 2000, signal);
-  return await finishScrape(url, initial, /* allowRetry */ true, (w) => firecrawlScrape(url, w, signal));
-}
-
-async function firecrawlScrape(url: string, waitForMs: number, signal?: AbortSignal): Promise<RawCapture> {
-  try {
-    const doc = await client().scrape(url, {
-      formats: ['html', { type: 'screenshot', fullPage: true }],
-      actions: [{ type: 'executeJavascript', script: SECTION_MEASURE_SCRIPT }],
-      waitFor: waitForMs,
-      timeout: SCRAPE_TIMEOUT_MS,
-    });
-    if (signal?.aborted) throw new PipelineError(ErrorCode.PIPELINE_TIMEOUT, USER_MESSAGES[ErrorCode.PIPELINE_TIMEOUT], 'scrape', true);
-    const meta = (doc.metadata ?? {}) as ScrapeMeta;
-    const measure = readMeasureResult(doc.actions);
-    return {
-      html: doc.html ?? '',
-      screenshotUrl: doc.screenshot ?? '',
-      metadata: meta,
-      statusCode: meta.statusCode ?? 200,
-      domBlocks: measure.blocks,
-      vw: measure.vw,
-      contentPx: measure.contentPx,
-    };
-  } catch (e) {
-    if (e instanceof PipelineError) throw e;
-    const msg = String((e as { message?: string })?.message ?? e);
-    if (msg.includes('AbortError') || msg.includes('aborted')) {
-      throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
-    }
-    if (msg.includes('ENOTFOUND') || msg.includes('ECONNREFUSED') || msg.includes('DNS')) {
-      throw new PipelineError(ErrorCode.UNREACHABLE_URL, USER_MESSAGES[ErrorCode.UNREACHABLE_URL], 'scrape', false, e);
-    }
-    if (msg.includes('timeout') || msg.includes('TIMEOUT')) {
-      throw new PipelineError(ErrorCode.SCRAPE_TIMEOUT, USER_MESSAGES[ErrorCode.SCRAPE_TIMEOUT], 'scrape', true, e);
-    }
-    throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, USER_MESSAGES[ErrorCode.FIRECRAWL_API_ERROR], 'scrape', true, e);
-  }
-}
-
 /**
- * Engine-agnostic post-processing shared by Firecrawl and Playwright: detection
+ * Post-processing after scrape: detection
  * checks, the sparse/incomplete/truncated retry (via the engine's `recapture`),
  * screenshot capping, and the final `ScrapedPage`.
  */
@@ -181,10 +122,9 @@ export async function finishScrape(
     throw new PipelineError(ErrorCode.CONTENT_TOO_SPARSE, USER_MESSAGES[ErrorCode.CONTENT_TOO_SPARSE], 'scrape', false);
   }
 
-  const original = capture.screenshotBuffer
-    ?? (capture.screenshotUrl ? await fetchScreenshot(capture.screenshotUrl) : null);
+  const original = capture.screenshotBuffer ?? null;
   if (!original) {
-    throw new PipelineError(ErrorCode.FIRECRAWL_API_ERROR, 'Scrape returned no screenshot.', 'scrape', true);
+    throw new PipelineError(ErrorCode.SCRAPE_ERROR, 'Scrape returned no screenshot.', 'scrape', true);
   }
 
   // The screenshot can be truncated (captured fewer pixels than the DOM's real

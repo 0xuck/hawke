@@ -86,7 +86,7 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
       ux_suggestions: [],
     };
   });
-  // The DOM-sections (Firecrawl) path produces no executive summary.
+  // The DOM-sections fallback path produces no executive summary.
   const summary = '';
   const content_score = input.analysis.overall_content_score;
   const uiux_score = input.analysis.overall_uiux_score;
