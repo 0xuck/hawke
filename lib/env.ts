@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1),
-  FIRECRAWL_API_KEY: z.string().min(1),
+  ADMIN_PASSWORD: z.string().min(1),
+  ADMIN_SESSION_SECRET: z.string().min(32),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

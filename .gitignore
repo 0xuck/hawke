@@ -43,4 +43,8 @@ next-env.d.ts
 # Hawke job artifacts
 /data/jobs/*
 !/data/jobs/.gitkeep
+# Runtime stats (admin panel counters) — never committed
+/data/stats.json
+# Filesystem-backed reports (post-Hetzner) — never committed
+/data/reports/
 .env*.local
