@@ -6,6 +6,18 @@ import { ADMIN_COOKIE_NAME, signSession } from '@/lib/admin/session';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * Resolves the externally-visible origin behind a reverse proxy (Caddy/Cloudflare/etc.)
+ * by honoring the X-Forwarded-Host / X-Forwarded-Proto headers. Falls back to the
+ * request URL when no proxy headers are present (e.g. local dev).
+ */
+function externalOrigin(req: Request): string {
+  const url = new URL(req.url);
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? url.host;
+  const proto = req.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
+  return `${proto}://${host}`;
+}
+
 function constantTimeMatch(a: string, b: string): boolean {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);
@@ -27,7 +39,7 @@ export async function POST(req: Request) {
     // Fall through with empty password.
   }
 
-  const origin = new URL(req.url).origin;
+  const origin = externalOrigin(req);
   if (!password || !constantTimeMatch(password, env.ADMIN_PASSWORD)) {
     return NextResponse.redirect(new URL('/admin/login?error=invalid', origin), { status: 303 });
   }
