@@ -1,0 +1,31 @@
+# VCS
+.git
+.gitignore
+
+# Node
+node_modules
+npm-debug.log*
+.pnpm-store
+
+# Next.js
+.next
+out
+
+# Local runtime data — host bind mount provides this in production
+data
+
+# Env files — provided at runtime via env_file
+.env
+.env.*
+
+# Editor / OS
+.vscode
+.idea
+.DS_Store
+
+# Docs that don't need to be in the image
+docs
+
+# Test outputs
+coverage
+*.log
