@@ -1,47 +1,46 @@
-import { put, get } from '@vercel/blob';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { Report, type ReportT } from '@/lib/schemas/report';
-import { reportHost, reportStamp, reportBlobKey, reportPermalink } from './report-key';
+import { reportHost, reportStamp, reportPermalink } from './report-key';
+
+const DATA_ROOT = () => path.join(process.cwd(), 'data', 'reports');
 
 export interface SavedReport {
   /** In-app permalink that renders this report, e.g. /report/stripe.com/20260609-194210 */
   permalink: string;
-  /** Blob object key, e.g. hawke/stripe.com/20260609-194210/report.json */
+  /** Relative path under data/, e.g. reports/stripe.com/20260609-194210/report.json */
   key: string;
 }
 
-/** True when a Blob store is wired up. Off in local dev without a store → persistence is skipped. */
-export function blobConfigured(): boolean {
-  return !!process.env.BLOB_READ_WRITE_TOKEN;
+function reportPath(host: string, stamp: string): string {
+  return path.join(DATA_ROOT(), host, stamp, 'report.json');
 }
 
 /**
- * Persists ONLY the final report JSON to Vercel Blob under hawke/<host>/<stamp>/report.json.
- * Returns the permalink to revisit it, or null when no Blob store is configured (local dev).
+ * Persists the final report JSON to data/reports/<host>/<stamp>/report.json.
+ * Uses a write-then-rename pattern so a crash mid-write leaves either the old
+ * file or the new file — never a half-written one.
  */
-export async function saveReport(report: ReportT): Promise<SavedReport | null> {
-  if (!blobConfigured()) return null;
+export async function saveReport(report: ReportT): Promise<SavedReport> {
   const host = reportHost(report.url);
   const stamp = reportStamp();
-  const key = reportBlobKey(host, stamp);
-  await put(key, JSON.stringify(report), {
-    access: 'public',
-    contentType: 'application/json',
-    addRandomSuffix: false,
-  });
+  const dest = reportPath(host, stamp);
+  await fs.mkdir(path.dirname(dest), { recursive: true });
+  const tmp = `${dest}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(report));
+  await fs.rename(tmp, dest);
+  const key = path.posix.join('reports', host, stamp, 'report.json');
   return { permalink: reportPermalink(host, stamp), key };
 }
 
 /**
- * Loads a stored report by its key. Returns null when the Blob is missing or its
- * contents don't match the current Report schema (so callers can 404 cleanly).
+ * Loads a stored report by host + stamp. Returns null when the file is missing
+ * or its contents don't match the current Report schema (so callers can 404).
  */
 export async function loadReport(host: string, stamp: string): Promise<ReportT | null> {
-  if (!blobConfigured()) return null;
   try {
-    const result = await get(reportBlobKey(host, stamp), { access: 'public' });
-    if (!result?.stream) return null;
-    const json = await new Response(result.stream).json();
-    const parsed = Report.safeParse(json);
+    const raw = await fs.readFile(reportPath(host, stamp), 'utf-8');
+    const parsed = Report.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
