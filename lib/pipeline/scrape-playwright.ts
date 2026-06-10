@@ -7,6 +7,9 @@ import { dismissOverlays, hideFloatingWidgets } from './overlays';
 import { ErrorCode, PipelineError, USER_MESSAGES } from '@/lib/errors';
 
 const GOTO_TIMEOUT_MS = 70_000;
+// Serverless Chromium rasterizes screenshots in software (GPU is disabled to avoid a
+// swiftshader crash), so a tall full-page capture can exceed Playwright's 30s default.
+const SCREENSHOT_TIMEOUT_MS = 120_000;
 // How long to wait at each scroll step so scroll-reveal animations finish and
 // lazy content loads before we capture that band.
 const REVEAL_WAIT_MS = 900;
@@ -131,7 +134,7 @@ async function captureInnerScrollTiles(
   for (let target = 0, guard = 0; guard < 50; target += step, guard++) {
     const applied = await settleInnerScroll(page, scrollerId, target, maxScroll);
     await hideFloatingWidgets(page); // SPAs re-inject chat/edge widgets on scroll
-    const shot = await page.screenshot();
+    const shot = await page.screenshot({ timeout: SCREENSHOT_TIMEOUT_MS });
     if (parts.length === 0) {
       parts.push(shot); // first tile: full viewport (nav band + content)
     } else {
@@ -215,7 +218,7 @@ async function pwCapture(url: string, settleMs: number, signal?: AbortSignal): P
       await hideFloatingWidgets(page); // catch widgets re-injected during the scroll-through
       const measureRaw = await page.evaluate(SECTION_MEASURE_SCRIPT);
       const measure = readMeasureResult({ javascriptReturns: [{ value: measureRaw }] });
-      screenshotBuffer = await page.screenshot({ fullPage: true });
+      screenshotBuffer = await page.screenshot({ fullPage: true, timeout: SCREENSHOT_TIMEOUT_MS });
       vw = measure.vw;
       contentPx = measure.contentPx;
     }
