@@ -1,11 +1,10 @@
 // Key + permalink scheme for persisted reports.
 //
-// A successful scan is stored in Vercel Blob under a stable, human-readable key:
-//   hawke/<host>/<stamp>/report.json   e.g. hawke/stripe.com/20260609-194210/report.json
+// A successful scan is stored on the local filesystem under a stable, human-readable path:
+//   data/reports/<host>/<stamp>/report.json   e.g. data/reports/stripe.com/20260609-194210/report.json
 // and is revisited at the permalink:
 //   /report/<host>/<stamp>
-// The constant `hawke/` namespace lives only in the Blob key (it groups this app's
-// objects in a shared store); the URL omits it since it never varies.
+// REPORT_NAMESPACE is kept for log-parity with any future Blob debug tooling.
 
 export const REPORT_NAMESPACE = 'hawke';
 
@@ -25,11 +24,6 @@ export function reportStamp(d: Date = new Date()): string {
     `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}` +
     `-${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}`
   );
-}
-
-/** Blob object key for a report. */
-export function reportBlobKey(host: string, stamp: string): string {
-  return `${REPORT_NAMESPACE}/${host}/${stamp}/report.json`;
 }
 
 /** Permanent in-app URL that renders a stored report. */

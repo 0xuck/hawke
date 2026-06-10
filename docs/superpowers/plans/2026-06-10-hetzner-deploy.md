@@ -1198,7 +1198,7 @@ This is the operational sequence the user runs on the VPS. It's not a code task 
   ```bash
   grep -rn "vercel" --include="*.ts" --include="*.tsx" /opt/hawke || echo "clean"
   ```
-  Expected: `clean` (or only comment matches — no live imports).
+  Expected: `clean`, OR only matches in `scripts/migrate-blob-to-fs.ts` (the one-shot Blob → filesystem migration imports `@vercel/blob`; remove it later if you want to slim the runner image).
 
 - [ ] **H5.2: Note the future-update workflow**
   Subsequent deploys are:

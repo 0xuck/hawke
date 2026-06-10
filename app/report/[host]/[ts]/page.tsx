@@ -3,8 +3,8 @@ import { ReportPage } from '@/components/redesign/report-page';
 import { loadReport } from '@/lib/storage/report-store';
 
 // Permanent link for a stored report: /report/<host>/<stamp> reads
-// hawke/<host>/<stamp>/report.json from Blob and renders the same report view.
-// Runtime-only — the report is fetched per request from Blob, never prerendered.
+// data/reports/<host>/<stamp>/report.json from the local filesystem and renders
+// the same report view. Runtime-only — fetched per request, never prerendered.
 export const dynamic = 'force-dynamic';
 
 export default async function StoredReportPage({
