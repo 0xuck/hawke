@@ -16,12 +16,17 @@ async function launch(): Promise<Browser> {
     // Headless serverless Chromium has no GPU; leaving graphics on makes it crash on the
     // first page ("Target closed"). @sparticuz already passes --no-sandbox/--disable-dev-shm-usage.
     pack.setGraphicsMode = false;
-    // The browser process launches but dies instantly under --single-process when Playwright
-    // drives it over a CDP pipe ("Target closed"); drop it so Chromium uses its normal
-    // multi-process model.
+    // Two serverless-Chromium fixes:
+    // - drop --single-process: under it the browser dies instantly over Playwright's CDP
+    //   pipe ("Target closed").
+    // - force --disable-gpu: the swiftshader GPU path crashes during page.screenshot()
+    //   ("SharedImageManager::ProduceMemory: non-existent mailbox"); software rasterization
+    //   captures fine.
+    const args = pack.args.filter((a) => a !== '--single-process');
+    args.push('--disable-gpu', '--disable-gpu-compositing');
     return chromium.launch({
       executablePath: await pack.executablePath(),
-      args: pack.args.filter((a) => a !== '--single-process'),
+      args,
       headless: true,
     });
   }
