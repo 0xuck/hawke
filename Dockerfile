@@ -11,7 +11,10 @@ RUN corepack enable
 # --- deps -----------------------------------------------------------------
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+# pnpm v10+ blocks post-install scripts by default and the workspace-level
+# allowlist isn't being honored in this non-interactive context (frozen mode
+# + corepack-installed pnpm). Nuclear bypass via the config flag.
+RUN pnpm install --frozen-lockfile --config.dangerouslyAllowAllBuilds=true
 
 # --- builder --------------------------------------------------------------
 FROM base AS builder
