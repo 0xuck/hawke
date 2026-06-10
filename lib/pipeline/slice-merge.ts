@@ -86,6 +86,8 @@ export function mergeSliceAnalyses(parts: SliceAnalysisT[]): SliceAnalysisT {
   ) as SliceAnalysisT['dimensions'];
 
   return {
+    // The primary batch saw the most of the page, so its whole-page verdict represents it best.
+    executive_summary: primary.executive_summary || parts.map((p) => p.executive_summary).find(Boolean) || '',
     overall_content_score: wavg(parts.map((p) => p.overall_content_score)),
     overall_uiux_score: wavg(parts.map((p) => p.overall_uiux_score)),
     dimensions,

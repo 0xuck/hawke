@@ -16,8 +16,10 @@ interface OutputBoxProps {
   ui?: number;
   /** Optional reasoning paragraph under the title (dimension boxes). */
   description?: string;
-  /** Show a "Suggestions" sub-heading above the list (dimension boxes). */
+  /** Show a sub-heading above the list (dimension boxes). */
   suggestionsHeading?: boolean;
+  /** Text of that sub-heading (e.g. "Top Findings"). Defaults to "Suggestions". */
+  suggestionsTitle?: string;
   suggestions: OutputSuggestion[];
   className?: string;
 }
@@ -35,6 +37,7 @@ export function OutputBox({
   ui,
   description,
   suggestionsHeading,
+  suggestionsTitle = 'Suggestions',
   suggestions,
   className,
 }: OutputBoxProps) {
@@ -61,7 +64,7 @@ export function OutputBox({
 
         <div className="flex flex-col gap-3">
           {suggestionsHeading && (
-            <h4 className="font-display text-lg font-bold tracking-[-0.27px] text-text-strong-950">Suggestions</h4>
+            <h4 className="font-display text-lg font-bold tracking-[-0.27px] text-text-strong-950">{suggestionsTitle}</h4>
           )}
           <div className="flex w-full flex-col gap-1.5">
             {suggestions.map((s, i) => (

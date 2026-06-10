@@ -36,7 +36,7 @@ export function deriveOverall(content: ContentAnalysisT, uiux: UIUXAnalysisT) {
     .slice()
     .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority])
     .slice(0, 5);
-  return { general_score, content_score, uiux_score, top_findings };
+  return { general_score, content_score, uiux_score, summary: '', top_findings };
 }
 
 export interface BuildReportInput {
@@ -86,6 +86,8 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
       ux_suggestions: [],
     };
   });
+  // The DOM-sections (Firecrawl) path produces no executive summary.
+  const summary = '';
   const content_score = input.analysis.overall_content_score;
   const uiux_score = input.analysis.overall_uiux_score;
   const top_findings = input.analysis.findings
@@ -105,6 +107,7 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
       general_score: Math.round((content_score + uiux_score) / 2),
       content_score,
       uiux_score,
+      summary,
       top_findings,
     },
     dimensions: input.analysis.dimensions,
@@ -143,6 +146,7 @@ export function buildReportFromSlices(input: BuildReportFromSlicesInput): Report
     ui_suggestions: s.ui_suggestions,
     ux_suggestions: s.ux_suggestions,
   }));
+  const summary = input.analysis.executive_summary;
   const content_score = input.analysis.overall_content_score;
   const uiux_score = input.analysis.overall_uiux_score;
   const top_findings = input.analysis.findings
@@ -162,6 +166,7 @@ export function buildReportFromSlices(input: BuildReportFromSlicesInput): Report
       general_score: Math.round((content_score + uiux_score) / 2),
       content_score,
       uiux_score,
+      summary,
       top_findings,
     },
     dimensions: input.analysis.dimensions,

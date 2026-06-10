@@ -57,7 +57,8 @@ const section = (name: string) => ({
   name, role: 'role', content_score: 50, content_reasoning: 'c',
   uiux_score: 50, uiux_reasoning: 'u', ui_suggestions: [], ux_suggestions: [],
 });
-const part = (over: number, sectionNames: string[], findings: SliceAnalysisT['findings'] = [], recs: string[] = []): SliceAnalysisT => ({
+const part = (over: number, sectionNames: string[], findings: SliceAnalysisT['findings'] = [], recs: string[] = [], summary = ''): SliceAnalysisT => ({
+  executive_summary: summary,
   overall_content_score: over,
   overall_uiux_score: over,
   dimensions: dims(over, recs),
@@ -74,6 +75,11 @@ describe('mergeSliceAnalyses', () => {
   it('concatenates sections across batches in order', () => {
     const merged = mergeSliceAnalyses([part(60, ['a', 'b']), part(80, ['c'])]);
     expect(merged.sections.map((s) => s.name)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('takes the executive_summary from the batch covering the most sections', () => {
+    const merged = mergeSliceAnalyses([part(60, ['a'], [], [], 'small'), part(80, ['b', 'c'], [], [], 'big')]);
+    expect(merged.executive_summary).toBe('big');
   });
 
   it('weights overall + dimension scores by each batch section count', () => {

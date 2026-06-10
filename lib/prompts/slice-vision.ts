@@ -74,6 +74,11 @@ reading order), then return strict JSON per the schema:
      observation. 0 recommendations is fine for a genuinely strong dimension.
 3. overall_content_score and overall_uiux_score (0-100 integers).
 4. 3-7 cross-page findings tagged: critical | important | improvement.
+5. "executive_summary": a macro, executive-summary verdict on the whole page in 2-4
+   sentences of flowing prose (NOT a list). Speak at the big-picture level: the overall
+   design impression (e.g. modern vs dated/templated), whether the section flow carries
+   the core promise end-to-end, and where the page is strongest or weakest as a whole —
+   the most critical things that hit your radar. Address the site directly ("Your page…").
 
 All scores are integers 0-100. Score as a DEMANDING critic, not a generous one — most
 pages look better at first glance than they hold up to scrutiny, so do NOT inflate.

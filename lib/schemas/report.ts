@@ -119,6 +119,10 @@ export const SliceSectionScore = z.object({
 });
 
 export const SliceAnalysis = z.object({
+  // Macro, executive-summary verdict on the whole page (2-4 sentences): the biggest things
+  // that hit our radar — overall design impression, how the section flow carries the core
+  // promise, and where the page is strong or weak as a whole. Not a list; flowing prose.
+  executive_summary: z.string(),
   overall_content_score: z.number().int().min(0).max(100),
   overall_uiux_score: z.number().int().min(0).max(100),
   dimensions: Dimensions,
@@ -176,6 +180,9 @@ export const Report = z.object({
     general_score: z.number().int().min(0).max(100),
     content_score: z.number().int().min(0).max(100),
     uiux_score: z.number().int().min(0).max(100),
+    // Executive summary shown above Top Findings. Empty on report paths that don't
+    // produce one (e.g. the Firecrawl DOM-sections / low-structure fallback).
+    summary: z.string().default(''),
     top_findings: z.array(Finding),
   }),
   dimensions: Dimensions,

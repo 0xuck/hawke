@@ -124,7 +124,20 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
               defaultOpen
               title={<>Overall Analysis of <span className="text-text-strong-950">{cleanUrl(report.url)}</span></>}
             >
-              <OutputBox title="Top Findings" overall={overall} ux={uxScore} ui={uiScore} suggestions={findings} />
+              {report.overall.summary ? (
+                <OutputBox
+                  title="Summary"
+                  description={report.overall.summary}
+                  overall={overall}
+                  ux={uxScore}
+                  ui={uiScore}
+                  suggestionsHeading
+                  suggestionsTitle="Top Findings"
+                  suggestions={findings}
+                />
+              ) : (
+                <OutputBox title="Top Findings" overall={overall} ux={uxScore} ui={uiScore} suggestions={findings} />
+              )}
 
               <Dropdown level="h2" score={uiScore} title="UX Analysis" description={groupSummary(report, UI_DIMS)}>
                 <DimensionGrid report={report} dims={UI_DIMS} />
