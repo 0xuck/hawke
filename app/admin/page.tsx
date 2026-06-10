@@ -86,7 +86,7 @@ export default async function AdminDashboardPage({
               <CardContent className="px-0">
                 <ul className="divide-y divide-foreground/10">
                   {pageItems.map((r) => (
-                    <li key={`${r.source}-${r.host}-${r.stamp}`}>
+                    <li key={`${r.host}-${r.stamp}`}>
                       <Link
                         href={reportPermalink(r.host, r.stamp)}
                         className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
@@ -95,10 +95,9 @@ export default async function AdminDashboardPage({
                           <p className="truncate text-sm font-medium text-foreground">{r.host}</p>
                           <p className="truncate text-xs text-muted-foreground">{r.url}</p>
                         </div>
-                        <div className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
-                          <time dateTime={r.finishedAt}>{new Date(r.finishedAt).toLocaleString()}</time>
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase tracking-wide">{r.source}</span>
-                        </div>
+                        <time className="shrink-0 text-xs text-muted-foreground" dateTime={r.finishedAt}>
+                          {new Date(r.finishedAt).toLocaleString()}
+                        </time>
                       </Link>
                     </li>
                   ))}
