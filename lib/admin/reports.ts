@@ -1,9 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-const DATA_DIR = () => path.join(process.cwd(), 'data');
-const JOBS_ROOT = () => path.join(DATA_DIR(), 'jobs');
-const REPORTS_ROOT = () => path.join(DATA_DIR(), 'reports');
+const dataDir = () => path.join(process.cwd(), 'data');
+const jobsRoot = () => path.join(dataDir(), 'jobs');
+const reportsRoot = () => path.join(dataDir(), 'reports');
 
 export interface ReportListItem {
   host: string;
@@ -37,10 +37,18 @@ function stampFromIso(iso: string): string {
   );
 }
 
+/** Reverse of stampFromIso — used so the reports tree can sort against job timestamps. */
+function stampToIso(stamp: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(stamp);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s] = m;
+  return `${y}-${mo}-${d}T${h}:${mi}:${s}.000Z`;
+}
+
 async function readFromJobs(): Promise<ReportListItem[]> {
   let entries: string[];
   try {
-    entries = await fs.readdir(JOBS_ROOT());
+    entries = await fs.readdir(jobsRoot());
   } catch {
     return [];
   }
@@ -48,7 +56,7 @@ async function readFromJobs(): Promise<ReportListItem[]> {
   await Promise.all(entries.map(async (jobId) => {
     try {
       const meta = JSON.parse(
-        await fs.readFile(path.join(JOBS_ROOT(), jobId, 'meta.json'), 'utf-8'),
+        await fs.readFile(path.join(jobsRoot(), jobId, 'meta.json'), 'utf-8'),
       ) as JobMeta;
       if (meta.status !== 'success' || !meta.url || !meta.finishedAt) return;
       const stamp = stampFromIso(meta.finishedAt);
@@ -64,13 +72,13 @@ async function readFromJobs(): Promise<ReportListItem[]> {
 async function readFromReports(): Promise<ReportListItem[]> {
   let hosts: string[];
   try {
-    hosts = await fs.readdir(REPORTS_ROOT());
+    hosts = await fs.readdir(reportsRoot());
   } catch {
     return [];
   }
   const out: ReportListItem[] = [];
   await Promise.all(hosts.map(async (host) => {
-    const hostDir = path.join(REPORTS_ROOT(), host);
+    const hostDir = path.join(reportsRoot(), host);
     let stamps: string[];
     try {
       stamps = await fs.readdir(hostDir);
@@ -83,7 +91,9 @@ async function readFromReports(): Promise<ReportListItem[]> {
         const raw = await fs.readFile(reportPath, 'utf-8');
         const json = JSON.parse(raw) as { url?: string };
         const url = typeof json.url === 'string' ? json.url : `https://${host}`;
-        const finishedAt = stampToIso(stamp) ?? new Date(0).toISOString();
+        const iso = stampToIso(stamp);
+        const finishedAt = iso ?? new Date(0).toISOString();
+        if (!iso) console.warn(`[admin/reports] malformed stamp ignored: ${host}/${stamp}`);
         out.push({ host, stamp, url, finishedAt });
       } catch {
         // Skip unreadable reports.
@@ -91,14 +101,6 @@ async function readFromReports(): Promise<ReportListItem[]> {
     }));
   }));
   return out;
-}
-
-/** Reverse of stampFromIso — used so the reports tree can sort against job timestamps. */
-function stampToIso(stamp: string): string | null {
-  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(stamp);
-  if (!m) return null;
-  const [, y, mo, d, h, mi, s] = m;
-  return `${y}-${mo}-${d}T${h}:${mi}:${s}.000Z`;
 }
 
 /**
