@@ -1,17 +1,15 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { list } from '@vercel/blob';
-import { REPORT_NAMESPACE } from '@/lib/storage/report-key';
 
-const JOBS_ROOT = path.join(process.cwd(), 'data', 'jobs');
+const DATA_DIR = () => path.join(process.cwd(), 'data');
+const JOBS_ROOT = () => path.join(DATA_DIR(), 'jobs');
+const REPORTS_ROOT = () => path.join(DATA_DIR(), 'reports');
 
 export interface ReportListItem {
   host: string;
   stamp: string;
   url: string;
   finishedAt: string;
-  /** Where this entry came from — useful for the UI if we want to flag Blob-only items. */
-  source: 'fs' | 'blob';
 }
 
 interface JobMeta {
@@ -20,8 +18,12 @@ interface JobMeta {
   finishedAt?: string;
 }
 
-function dedupKey(item: { host: string; stamp: string }): string {
-  return `${item.host}/${item.stamp}`;
+function hostFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** Convert a job's finishedAt ISO timestamp into the canonical YYYYMMDD-HHMMSS stamp. */
@@ -35,36 +37,23 @@ function stampFromIso(iso: string): string {
   );
 }
 
-function hostFromUrl(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
-  } catch {
-    return 'unknown';
-  }
-}
-
-async function readFilesystem(): Promise<ReportListItem[]> {
+async function readFromJobs(): Promise<ReportListItem[]> {
   let entries: string[];
   try {
-    entries = await fs.readdir(JOBS_ROOT);
+    entries = await fs.readdir(JOBS_ROOT());
   } catch {
     return [];
   }
   const out: ReportListItem[] = [];
   await Promise.all(entries.map(async (jobId) => {
-    const metaPath = path.join(JOBS_ROOT, jobId, 'meta.json');
     try {
-      const meta = JSON.parse(await fs.readFile(metaPath, 'utf-8')) as JobMeta;
+      const meta = JSON.parse(
+        await fs.readFile(path.join(JOBS_ROOT(), jobId, 'meta.json'), 'utf-8'),
+      ) as JobMeta;
       if (meta.status !== 'success' || !meta.url || !meta.finishedAt) return;
       const stamp = stampFromIso(meta.finishedAt);
       if (!stamp) return;
-      out.push({
-        host: hostFromUrl(meta.url),
-        stamp,
-        url: meta.url,
-        finishedAt: meta.finishedAt,
-        source: 'fs',
-      });
+      out.push({ host: hostFromUrl(meta.url), stamp, url: meta.url, finishedAt: meta.finishedAt });
     } catch {
       // Skip jobs without a readable meta.
     }
@@ -72,45 +61,58 @@ async function readFilesystem(): Promise<ReportListItem[]> {
   return out;
 }
 
-async function readBlob(): Promise<ReportListItem[]> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return [];
+async function readFromReports(): Promise<ReportListItem[]> {
+  let hosts: string[];
   try {
-    const out: ReportListItem[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await list({ prefix: `${REPORT_NAMESPACE}/`, cursor, limit: 1000 });
-      for (const blob of page.blobs) {
-        // pathname: hawke/<host>/<stamp>/report.json
-        const parts = blob.pathname.split('/');
-        if (parts.length !== 4 || parts[0] !== REPORT_NAMESPACE || parts[3] !== 'report.json') continue;
-        const host = parts[1];
-        const stamp = parts[2];
-        out.push({
-          host,
-          stamp,
-          url: `https://${host}`,
-          finishedAt: blob.uploadedAt instanceof Date ? blob.uploadedAt.toISOString() : new Date(blob.uploadedAt).toISOString(),
-          source: 'blob',
-        });
-      }
-      cursor = page.hasMore ? page.cursor : undefined;
-    } while (cursor);
-    return out;
-  } catch (e) {
-    console.error('[admin/reports] blob list failed:', e);
+    hosts = await fs.readdir(REPORTS_ROOT());
+  } catch {
     return [];
   }
+  const out: ReportListItem[] = [];
+  await Promise.all(hosts.map(async (host) => {
+    const hostDir = path.join(REPORTS_ROOT(), host);
+    let stamps: string[];
+    try {
+      stamps = await fs.readdir(hostDir);
+    } catch {
+      return;
+    }
+    await Promise.all(stamps.map(async (stamp) => {
+      const reportPath = path.join(hostDir, stamp, 'report.json');
+      try {
+        const raw = await fs.readFile(reportPath, 'utf-8');
+        const json = JSON.parse(raw) as { url?: string };
+        const url = typeof json.url === 'string' ? json.url : `https://${host}`;
+        const finishedAt = stampToIso(stamp) ?? new Date(0).toISOString();
+        out.push({ host, stamp, url, finishedAt });
+      } catch {
+        // Skip unreadable reports.
+      }
+    }));
+  }));
+  return out;
+}
+
+/** Reverse of stampFromIso — used so the reports tree can sort against job timestamps. */
+function stampToIso(stamp: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(stamp);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s] = m;
+  return `${y}-${mo}-${d}T${h}:${mi}:${s}.000Z`;
 }
 
 /**
- * Aggregates successful reports from filesystem and Vercel Blob, dedups by `${host}/${stamp}`
- * (filesystem wins when both have an entry — it has the original `url`), and returns the
- * newest first.
+ * Aggregates successful reports from data/jobs/ and data/reports/, dedups by
+ * `${host}/${stamp}` (jobs win — they carry the canonical original URL), and
+ * returns newest first.
  */
 export async function listReports(): Promise<ReportListItem[]> {
-  const [fsItems, blobItems] = await Promise.all([readFilesystem(), readBlob()]);
+  const [jobs, reports] = await Promise.all([readFromJobs(), readFromReports()]);
   const seen = new Map<string, ReportListItem>();
-  for (const item of fsItems) seen.set(dedupKey(item), item);
-  for (const item of blobItems) if (!seen.has(dedupKey(item))) seen.set(dedupKey(item), item);
+  for (const item of jobs) seen.set(`${item.host}/${item.stamp}`, item);
+  for (const item of reports) {
+    const k = `${item.host}/${item.stamp}`;
+    if (!seen.has(k)) seen.set(k, item);
+  }
   return Array.from(seen.values()).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
 }
