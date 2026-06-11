@@ -29,6 +29,7 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
   const [leaving, setLeaving] = useState<number | null>(null);
   const activeRef = useRef(0);
   const clearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startTimeRef = useRef(Date.now());
 
   // Advance to `next`: the current step starts exiting (up) in the SAME commit as the
   // next step starts entering (from below), so both animations begin on the same frame.
@@ -58,7 +59,8 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
       return () => clearTimeout(t);
     }
     if (finished && active >= LAST) {
-      const t = setTimeout(() => onDone?.(), MIN_DWELL_MS);
+      const remaining = Math.max(MIN_DWELL_MS, 6000 - (Date.now() - startTimeRef.current));
+      const t = setTimeout(() => onDone?.(), remaining);
       return () => clearTimeout(t);
     }
   }, [target, finished, active, onDone, bump]);
@@ -76,7 +78,7 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
             <span className="font-display text-2xl leading-none tracking-[-0.192px] sm:text-[32px]">Hawke</span>
           </span>
           <span className="-translate-y-1 rounded-full bg-stroke-soft-200 px-2 py-0.5 text-[11px] font-medium uppercase leading-3 tracking-[0.22px] text-faded-dark">
-            Beta
+            Alpha
           </span>
         </div>
         <div className={gutter} />
@@ -102,19 +104,26 @@ export function LoadingPage({ target, finished, onDone }: LoadingPageProps) {
             </div>
           </div>
           <div className={cn(panel, 'flex min-h-[280px] flex-1 items-center justify-center overflow-hidden p-8')}>
-            <video
-              src="/redesign/loading.mp4"
-              width={100}
-              height={100}
-              autoPlay
-              loop
-              muted
-              playsInline
-              disablePictureInPicture
-              aria-hidden
-              tabIndex={-1}
-              className="pointer-events-none size-[100px] object-contain"
-            />
+            <div className="relative size-[100px]">
+              <video
+                src="/redesign/loading.mp4"
+                width={100}
+                height={100}
+                autoPlay
+                loop
+                muted
+                playsInline
+                disablePictureInPicture
+                disableRemotePlayback
+                controlsList="nodownload nofullscreen noremoteplayback"
+                aria-hidden
+                tabIndex={-1}
+                className="size-full object-contain"
+              />
+              {/* Absorbs Opera's hover overlay button. The video element itself remains
+                  decorative — no useful interactions to lose. */}
+              <div className="absolute inset-0" aria-hidden />
+            </div>
           </div>
         </div>
         <div className={gutter} />
