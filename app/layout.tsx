@@ -31,11 +31,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = "https://hawke-app.xyz";
 const SITE_TITLE = "Hawke — AI-Powered Landing Page Audit";
 const SITE_DESCRIPTION =
   "Hawke analyzes any landing page and scores its UI/UX, content, and AI visibility — turning an expert audit into clear, actionable fixes in seconds.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   openGraph: {
@@ -43,6 +45,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     type: "website",
     siteName: "Hawke",
+    url: SITE_URL,
   },
   twitter: {
     card: "summary_large_image",
