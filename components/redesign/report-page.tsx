@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import type { ReportT } from '@/lib/schemas/report';
 import { Dropdown } from './dropdown';
@@ -80,11 +81,13 @@ function DimensionGrid({ report, dims }: { report: ReportT; dims: DimKey[] }) {
 }
 
 export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () => void }) {
+  const router = useRouter();
   const uiScore = avg(UI_DIMS.map((k) => report.dimensions[k].score));
   const uxScore = avg(UX_DIMS.map((k) => report.dimensions[k].score));
   const overall = avg([uiScore, uxScore]);
   const findings = report.overall.top_findings.map((f) => ({ priority: f.priority as SuggestionPriority, text: f.text }));
   const [toastOpen, setToastOpen] = useState(false);
+  const handleReset = onReset ?? (() => router.push('/'));
 
   async function handleShareLink() {
     try {
@@ -103,7 +106,7 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
         <div className={cn(panel, 'flex w-full items-center gap-3 p-6 sm:p-8 xl:w-[1200px] xl:flex-none')}>
           <button
             type="button"
-            onClick={onReset}
+            onClick={handleReset}
             className="flex items-center gap-2 -mx-2 -my-1 px-2 py-1 rounded-md hover:bg-bg-weak-50 focus-visible:bg-bg-weak-50 focus-visible:outline-none transition-colors"
           >
             <Image src="/redesign/hawke-mark.svg" alt="" width={40} height={32} className="h-7 w-auto" priority />
@@ -112,18 +115,16 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
           <span className="-translate-y-1 rounded-full bg-stroke-soft-200 px-2 py-0.5 text-[11px] font-medium uppercase leading-3 tracking-[0.22px] text-faded-dark">
             Alpha
           </span>
-          {onReset && (
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onReset}
-                className="rounded-[10px] border border-stroke-soft-200 px-3 py-2 text-sm font-medium text-text-sub-600 transition-colors hover:bg-bg-weak-50"
-              >
-                Analyze Another
-              </button>
-              <ShareLinkButton onClick={handleShareLink} />
-            </div>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex h-10 items-center rounded-[10px] border border-stroke-soft-200 px-3 text-sm font-medium text-text-sub-600 transition-colors hover:bg-bg-weak-50"
+            >
+              Analyze Another
+            </button>
+            <ShareLinkButton onClick={handleShareLink} />
+          </div>
         </div>
         <div className={gutter} />
       </header>

@@ -1,6 +1,5 @@
 'use client';
 
-import { Link } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ShareLinkButtonProps {
@@ -14,7 +13,7 @@ export function ShareLinkButton({ onClick, className }: ShareLinkButtonProps) {
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1 rounded-[10px] p-[10px]',
+        'inline-flex h-10 items-center justify-center gap-1 rounded-[10px] p-[10px]',
         'text-sm font-medium leading-5 tracking-[-0.084px] text-white',
         'bg-brand-base outline-none transition-colors',
         'hover:bg-brand-dark',
@@ -22,8 +21,17 @@ export function ShareLinkButton({ onClick, className }: ShareLinkButtonProps) {
         className,
       )}
     >
-      Share Link
-      <Link className="size-5" aria-hidden />
+      <span className="px-1">Share Link</span>
+      <span aria-hidden className="relative block size-5 shrink-0 overflow-hidden">
+        <svg
+          viewBox="0 0 14.7448 14.7425"
+          fill="currentColor"
+          xmlns="http://www.w3.org/2000/svg"
+          className="absolute inset-[13.14%] block size-[73.72%]"
+        >
+          <path d="M12.145 10.0233L11.0845 8.96127L12.145 7.90077C12.4957 7.5531 12.7743 7.13959 12.9648 6.68396C13.1553 6.22834 13.2539 5.73958 13.255 5.24574C13.2561 4.7519 13.1596 4.26272 12.9711 3.80626C12.7826 3.34981 12.5059 2.93508 12.1567 2.58588C11.8075 2.23668 11.3927 1.9599 10.9363 1.77141C10.4798 1.58293 9.99063 1.48646 9.49679 1.48754C9.00296 1.48862 8.5142 1.58723 8.05857 1.77771C7.60295 1.9682 7.18943 2.2468 6.84177 2.59752L5.78127 3.65877L4.72002 2.59827L5.78202 1.53777C6.76663 0.553152 8.10206 0 9.49452 0C10.887 0 12.2224 0.553152 13.207 1.53777C14.1916 2.52238 14.7448 3.85781 14.7448 5.25027C14.7448 6.64273 14.1916 7.97815 13.207 8.96277L12.1458 10.0233H12.145ZM10.024 12.1443L8.96277 13.2048C7.97815 14.1894 6.64273 14.7425 5.25027 14.7425C3.85781 14.7425 2.52238 14.1894 1.53777 13.2048C0.553152 12.2202 0 10.8847 0 9.49227C0 8.09981 0.553152 6.76438 1.53777 5.77977L2.59902 4.71927L3.65952 5.78127L2.59902 6.84177C2.2483 7.18943 1.9697 7.60295 1.77921 8.05857C1.58873 8.51419 1.49012 9.00296 1.48904 9.49679C1.48796 9.99063 1.58443 10.4798 1.77291 10.9363C1.9614 11.3927 2.23818 11.8075 2.58738 12.1567C2.93658 12.5059 3.35131 12.7826 3.80776 12.9711C4.26422 13.1596 4.7534 13.2561 5.24724 13.255C5.74108 13.2539 6.22984 13.1553 6.68546 12.9648C7.14109 12.7743 7.5546 12.4957 7.90227 12.145L8.96277 11.0845L10.024 12.145V12.1443ZM9.49302 4.18902L10.5543 5.25027L5.25102 10.5528L4.18977 9.49227L9.49302 4.18977V4.18902Z" />
+        </svg>
+      </span>
     </button>
   );
 }
