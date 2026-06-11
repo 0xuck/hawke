@@ -1,3 +1,7 @@
+www.hawke-app.xyz {
+    redir https://hawke-app.xyz{uri} permanent
+}
+
 hawke-app.xyz {
     reverse_proxy app:3000
 }

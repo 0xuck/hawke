@@ -44,6 +44,13 @@ echo "[$(ts)] step=docker-up"
 docker compose up -d
 echo ""
 
+# `docker compose up -d` only recreates containers whose image or env changed,
+# so a Caddyfile-only edit (it's a bind mount) wouldn't be picked up. Reload
+# Caddy explicitly — graceful, no connection drop.
+echo "[$(ts)] step=caddy-reload"
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || echo "  (caddy reload failed — config may have a syntax error)"
+echo ""
+
 echo "[$(ts)] step=verify"
 sleep 2
 docker compose ps
