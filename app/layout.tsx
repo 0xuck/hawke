@@ -33,7 +33,7 @@ const geistMono = Geist_Mono({
 
 const SITE_TITLE = "Hawke — AI-Powered Landing Page Audit";
 const SITE_DESCRIPTION =
-  "Hawke analyzes any landing page and scores it on UI/UX, content quality, and AI visibility — turning an expert-level audit into clear, actionable fixes in seconds.";
+  "Hawke analyzes any landing page and scores its UI/UX, content, and AI visibility — turning an expert audit into clear, actionable fixes in seconds.";
 
 export const metadata: Metadata = {
   title: SITE_TITLE,
@@ -42,6 +42,7 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     type: "website",
+    siteName: "Hawke",
   },
   twitter: {
     card: "summary_large_image",
