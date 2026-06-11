@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { ADMIN_COOKIE_NAME, verifySession } from '@/lib/admin/session';
 import { readStats } from '@/lib/admin/stats';
 import { listReports } from '@/lib/admin/reports';
-import { fetchMonthUsage } from '@/lib/admin/credits';
 import { reportPermalink } from '@/lib/storage/report-key';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,7 +28,7 @@ export default async function AdminDashboardPage({
     redirect('/admin/login');
   }
 
-  const [stats, reports, usage] = await Promise.all([readStats(), listReports(), fetchMonthUsage()]);
+  const [stats, reports] = await Promise.all([readStats(), listReports()]);
   const totalPages = Math.max(1, Math.ceil(reports.length / PAGE_SIZE));
   const { page: rawPage } = await searchParams;
   const page = parsePage(rawPage, totalPages);
@@ -53,7 +52,7 @@ export default async function AdminDashboardPage({
           </div>
         </header>
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
               <CardTitle>Landing page visits</CardTitle>
@@ -76,40 +75,6 @@ export default async function AdminDashboardPage({
             </CardHeader>
             <CardContent>
               <p className="text-3xl font-medium tabular-nums">{stats.analyses.toLocaleString()}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Anthropic API</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {usage.status === 'ok' ? (
-                <>
-                  <p className="text-3xl font-medium tabular-nums">
-                    ${usage.spentUsd!.toFixed(2)}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">spent · current month</p>
-                </>
-              ) : usage.status === 'unconfigured' ? (
-                <>
-                  <p className="text-3xl font-medium tabular-nums">—</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    <a
-                      href="https://console.anthropic.com/settings/billing"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-2 hover:text-foreground"
-                    >
-                      View balance in Anthropic Console
-                    </a>
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-3xl font-medium tabular-nums">—</p>
-                  <p className="mt-1 text-xs text-muted-foreground">couldn&apos;t reach Anthropic API</p>
-                </>
-              )}
             </CardContent>
           </Card>
         </section>
