@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import type { ReportT } from '@/lib/schemas/report';
@@ -9,6 +10,8 @@ import { SectionBox, type BoxSuggestion } from './section-box';
 import { AiVisibilityBox } from './ai-visibility-box';
 import type { SuggestionPriority } from './suggestion-item';
 import type { AiVisibilityT } from '@/lib/schemas/report';
+import { ShareLinkButton } from './share-link-button';
+import { CopyToast } from './copy-toast';
 
 const panel = 'bg-bg-panel rounded-2xl';
 const gutter = cn(panel, 'hidden xl:block xl:flex-1');
@@ -81,6 +84,16 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
   const uxScore = avg(UX_DIMS.map((k) => report.dimensions[k].score));
   const overall = avg([uiScore, uxScore]);
   const findings = report.overall.top_findings.map((f) => ({ priority: f.priority as SuggestionPriority, text: f.text }));
+  const [toastOpen, setToastOpen] = useState(false);
+
+  async function handleShareLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setToastOpen(true);
+    } catch (err) {
+      console.warn('Failed to copy link to clipboard:', err);
+    }
+  }
 
   return (
     <main className="flex h-screen flex-col gap-px overflow-hidden bg-bg-page p-px font-sans text-text-strong-950">
@@ -88,21 +101,28 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
       <header className="flex shrink-0 gap-px">
         <div className={gutter} />
         <div className={cn(panel, 'flex w-full items-center gap-3 p-6 sm:p-8 xl:w-[1200px] xl:flex-none')}>
-          <span className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onReset}
+            className="flex items-center gap-2 -mx-2 -my-1 px-2 py-1 rounded-md hover:bg-bg-weak-50 focus-visible:bg-bg-weak-50 focus-visible:outline-none transition-colors"
+          >
             <Image src="/redesign/hawke-mark.svg" alt="" width={40} height={32} className="h-7 w-auto" priority />
             <span className="font-display text-2xl leading-none tracking-[-0.192px] sm:text-[32px]">Hawke</span>
-          </span>
+          </button>
           <span className="-translate-y-1 rounded-full bg-stroke-soft-200 px-2 py-0.5 text-[11px] font-medium uppercase leading-3 tracking-[0.22px] text-faded-dark">
-            Beta
+            Alpha
           </span>
           {onReset && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="ml-auto rounded-[10px] border border-stroke-soft-200 px-3 py-2 text-sm font-medium text-text-sub-600 transition-colors hover:bg-bg-weak-50"
-            >
-              Analyze another
-            </button>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onReset}
+                className="rounded-[10px] border border-stroke-soft-200 px-3 py-2 text-sm font-medium text-text-sub-600 transition-colors hover:bg-bg-weak-50"
+              >
+                Analyze Another
+              </button>
+              <ShareLinkButton onClick={handleShareLink} />
+            </div>
           )}
         </div>
         <div className={gutter} />
@@ -196,6 +216,8 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
         </div>
         <div className={gutter} />
       </section>
+
+      <CopyToast show={toastOpen} onHide={() => setToastOpen(false)} />
     </main>
   );
 }

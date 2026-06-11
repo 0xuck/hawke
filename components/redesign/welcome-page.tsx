@@ -43,7 +43,7 @@ const BENTO = [
   },
 ];
 
-export function WelcomePage({ onSubmit }: { onSubmit?: (url: string) => void }) {
+export function WelcomePage({ onSubmit, onLogoClick }: { onSubmit?: (url: string) => void; onLogoClick?: () => void }) {
   const [url, setUrl] = useState('');
   const [invalid, setInvalid] = useState(false);
 
@@ -64,12 +64,16 @@ export function WelcomePage({ onSubmit }: { onSubmit?: (url: string) => void }) 
       <header className="flex shrink-0 gap-px">
         <div className={gutter} />
         <div className={cn(panel, 'flex w-full items-center gap-3 p-6 sm:p-8 xl:w-[1200px] xl:flex-none')}>
-          <span className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onLogoClick}
+            className="flex items-center gap-2 -mx-2 -my-1 px-2 py-1 rounded-md hover:bg-bg-weak-50 focus-visible:bg-bg-weak-50 focus-visible:outline-none transition-colors"
+          >
             <Image src="/redesign/hawke-mark.svg" alt="" width={40} height={32} className="h-7 w-auto" priority />
             <span className="font-display text-2xl leading-none tracking-[-0.192px] sm:text-[32px]">Hawke</span>
-          </span>
+          </button>
           <span className="-translate-y-1 rounded-full bg-stroke-soft-200 px-2 py-0.5 text-[11px] font-medium uppercase leading-3 tracking-[0.22px] text-faded-dark">
-            Beta
+            Alpha
           </span>
         </div>
         <div className={gutter} />

@@ -29,11 +29,22 @@ export default function HomePage() {
   async function analyze(url: string) {
     setReportReady(false);
     dispatch({ type: 'submit', url });
+    // Reset the URL bar to the root so any stale permalink from a previous report is cleared.
+    window.history.replaceState(null, '', '/');
     try {
       await streamAnalyze(url, {
         onEvent: (ev) => {
           const action = sseEventToAction(ev);
           if (action) dispatch(action);
+          // When the pipeline finishes, push the permalink into the address bar without
+          // adding a back-button entry (replaceState). This lets the user share/refresh
+          // the URL and land directly on the report page.
+          if (ev.event === 'complete') {
+            const d = ev.data as Record<string, unknown>;
+            if (d?.permalink) {
+              window.history.replaceState(null, '', d.permalink as string);
+            }
+          }
         },
       });
     } catch (e) {
@@ -66,10 +77,11 @@ export default function HomePage() {
         code={state.code}
         onRetry={state.url ? () => analyze(state.url) : undefined}
         onReset={() => dispatch({ type: 'reset' })}
+        onLogoClick={() => dispatch({ type: 'reset' })}
       />
     );
   }
 
   // Welcome: enter a URL.
-  return <WelcomePage onSubmit={analyze} />;
+  return <WelcomePage onSubmit={analyze} onLogoClick={() => dispatch({ type: 'reset' })} />;
 }
