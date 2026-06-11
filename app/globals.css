@@ -184,3 +184,23 @@
     @apply font-sans;
   }
 }
+
+/* Hide every browser-native control overlay on decorative videos. The wrapper
+   <div> in loading-page.tsx blocks DOM-level hovers, but browsers like Opera
+   (and certain Chromium builds) paint a play / fullscreen / cast button in a
+   layer that sits ABOVE the DOM — only vendor-prefixed shadow pseudo-elements
+   reach it. We hide them globally because every <video> in this app is muted,
+   looping, decorative. Add a class-scoped escape hatch if a video ever needs
+   real controls. */
+video::-webkit-media-controls,
+video::-webkit-media-controls-panel,
+video::-webkit-media-controls-overlay-play-button,
+video::-webkit-media-controls-start-playback-button,
+video::-webkit-media-controls-play-button,
+video::-webkit-media-controls-fullscreen-button,
+video::-webkit-media-controls-enclosure,
+video::-internal-media-controls-overlay-cast-button {
+  display: none !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
