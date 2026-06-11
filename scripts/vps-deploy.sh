@@ -44,11 +44,13 @@ echo "[$(ts)] step=docker-up"
 docker compose up -d
 echo ""
 
-# `docker compose up -d` only recreates containers whose image or env changed,
-# so a Caddyfile-only edit (it's a bind mount) wouldn't be picked up. Reload
-# Caddy explicitly — graceful, no connection drop.
-echo "[$(ts)] step=caddy-reload"
-docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || echo "  (caddy reload failed — config may have a syntax error)"
+# Caddyfile is bind-mounted as a single file; when `git pull` replaces the file
+# (new inode) the container keeps reading the original inode, so `caddy reload`
+# sees "config unchanged" and the new sites never load. Restarting the caddy
+# container re-resolves the bind mount against the current file. ~1-2s downtime,
+# trivially correct. Cheap; do it unconditionally.
+echo "[$(ts)] step=caddy-restart"
+docker compose restart caddy
 echo ""
 
 echo "[$(ts)] step=verify"
