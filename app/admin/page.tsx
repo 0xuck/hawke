@@ -39,11 +39,18 @@ export default async function AdminDashboardPage({
   return (
     <main className="min-h-screen bg-background px-4 py-8 sm:px-8">
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
-        <header className="flex items-center justify-between">
+        <header className="flex items-center justify-between gap-3">
           <h1 className="font-heading text-2xl font-medium">Hawke admin</h1>
-          <form action="/api/admin/logout" method="POST">
-            <Button type="submit" variant="outline">Sign out</Button>
-          </form>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <a href="/api/admin/deploy-log?tail=300" target="_blank" rel="noopener noreferrer">
+                Deploy log →
+              </a>
+            </Button>
+            <form action="/api/admin/logout" method="POST">
+              <Button type="submit" variant="outline">Sign out</Button>
+            </form>
+          </div>
         </header>
 
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
