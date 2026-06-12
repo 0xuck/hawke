@@ -132,7 +132,11 @@ export default async function OgImage({ params }: { params: Promise<{ host: stri
         width: '100%',
         height: '100%',
         position: 'relative',
-        background: 'linear-gradient(270deg, #F9F9F9 39.667%, #EBF1FF 100%)',
+        // Figma's gradient stop is the design system's --color-brand-lighter
+        // (#FFF0EB, a warm tint of #FF3500). The Figma-exported code used a
+        // cold-blue fallback (#EBF1FF) because that's the variable's default
+        // in untokenized contexts — don't ship that.
+        background: 'linear-gradient(270deg, #F9F9F9 39.667%, #FFF0EB 100%)',
         fontFamily: 'Sansation',
       }}>
         {/* Decorative giant chevron — bleeds off bottom-left.
