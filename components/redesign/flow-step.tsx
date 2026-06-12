@@ -14,7 +14,7 @@ export const FLOW_STEPS: FlowStepData[] = [
     word: 'Scraping',
     rest: 'the page',
     description:
-      "Fetching your page — capturing the screenshot, raw HTML, and metadata in a single pass. Lazy-loaded content gets a moment to settle so nothing's missed before analysis begins.",
+      "Fetching the page — capturing the screenshot, raw HTML, and metadata in a single pass. Lazy-loaded content gets a moment to settle so nothing's missed before analysis begins.",
   },
   {
     word: 'Extracting',

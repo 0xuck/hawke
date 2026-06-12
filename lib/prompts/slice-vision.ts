@@ -87,10 +87,14 @@ reading order), then return strict JSON per the schema:
    sentences of flowing prose (NOT a list). Speak at the big-picture level: the overall
    design impression (e.g. modern vs dated/templated), whether the section flow carries
    the core promise end-to-end, and where the page is strongest or weakest as a whole —
-   the most critical things that hit your radar. Address the site directly ("Your page…").
+   the most critical things that hit your radar. Write descriptively in third person:
+   name the brand or product when known ("Akbank's homepage", "Stripe's pricing page")
+   or use "the page" as a neutral fallback. Do NOT use second person ("Your page",
+   "your hero") — it reads as generic AI output.
 6. "ux_summary" and "ui_summary": ≤240-character macro verdicts on each of the two
-   dimension groups, 1-2 sentences of flowing prose. Address the site directly. State
-   the dominant impression and the single biggest gap. No enumeration; apply the WRITING
+   dimension groups, 1-2 sentences of flowing prose. Third person, same voice rules
+   as executive_summary (name the brand or "the page"; never "your"). State the
+   dominant impression and the single biggest gap. No enumeration; apply the WRITING
    STYLE rules above.
    - ux_summary covers funnel_logic, message_hierarchy, content_completeness, navigation
      — how the page reads, flows, and guides users.
