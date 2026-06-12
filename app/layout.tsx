@@ -41,8 +41,8 @@ export const metadata: Metadata = {
   title: {
     default: SITE_TITLE,
     // Per-route titles flow through this template, so `title: "X"` in a child
-    // route renders as `X — Hawke` in the <title> tag.
-    template: "%s — Hawke",
+    // route renders as `Hawke — X` in the <title> tag.
+    template: "Hawke — %s",
   },
   description: SITE_DESCRIPTION,
   openGraph: {

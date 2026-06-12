@@ -29,25 +29,36 @@ export async function generateMetadata({
     return { title: 'Report not found' };
   }
   const domain = cleanUrl(report.url);
+  // The root template wraps this as "Hawke — <title>" in the <title> tag and the
+  // og/twitter title fields manually prepend "Hawke — " to match.
   const title = `${domain} landing page audit`;
-  const description = report.overall.summary
-    ? truncate(report.overall.summary, 200)
-    : `Hawke's UI/UX, content, and AI visibility audit of ${domain}. Overall score ${report.overall.general_score}/100.`;
+  const ogTitle = `Hawke — ${title}`;
+
+  // Two limits per Facebook + Twitter card recommendations:
+  // - meta description (search snippet): 160 chars
+  // - og:description / twitter:description (social card body): 125 chars
+  const baseSummary = report.overall.summary
+    || `Hawke's UI/UX, content, and AI visibility audit of ${domain}. Overall score ${report.overall.general_score}/100.`;
+  const description = truncate(baseSummary, 160);
+  const socialDescription = truncate(baseSummary, 125);
   const url = `/report/${host}/${ts}`;
 
   return {
     title,
     description,
     openGraph: {
-      title: `${title} — Hawke`,
-      description,
+      title: ogTitle,
+      description: socialDescription,
+      // Override drops the parent layout's siteName under Next's metadata
+      // merge, so re-state it here to keep og:site_name on the report page.
+      siteName: 'Hawke',
       url,
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${title} — Hawke`,
-      description,
+      title: ogTitle,
+      description: socialDescription,
     },
   };
 }
