@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { cache } from 'react';
 import { Report, type ReportT } from '@/lib/schemas/report';
 import { reportHost, reportStamp, reportPermalink } from './report-key';
 
@@ -51,8 +52,11 @@ export async function saveReport(report: ReportT): Promise<SavedReport> {
 /**
  * Loads a stored report by host + stamp. Returns null when the file is missing
  * or its contents don't match the current Report schema (so callers can 404).
+ *
+ * Wrapped in React cache so generateMetadata and the page component (and any
+ * other server-side caller) within the same request share a single FS read.
  */
-export async function loadReport(host: string, stamp: string): Promise<ReportT | null> {
+export const loadReport = cache(async (host: string, stamp: string): Promise<ReportT | null> => {
   try {
     const raw = await fs.readFile(reportPath(host, stamp), 'utf-8');
     const parsed = Report.safeParse(JSON.parse(raw));
@@ -60,4 +64,4 @@ export async function loadReport(host: string, stamp: string): Promise<ReportT |
   } catch {
     return null;
   }
-}
+});

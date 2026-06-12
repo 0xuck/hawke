@@ -38,7 +38,12 @@ const SITE_DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: SITE_TITLE,
+  title: {
+    default: SITE_TITLE,
+    // Per-route titles flow through this template, so `title: "X"` in a child
+    // route renders as `X — Hawke` in the <title> tag.
+    template: "%s — Hawke",
+  },
   description: SITE_DESCRIPTION,
   openGraph: {
     title: SITE_TITLE,
