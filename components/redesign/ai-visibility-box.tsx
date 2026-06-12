@@ -16,9 +16,9 @@ interface AiVisibilityBoxProps {
 }
 
 /**
- * AI Readability Performance — Figma node 199711:1311. A headline donut + a narrative
- * summary, then each of the five AI-visibility signals as a heading with its own
- * priority-tagged suggestions directly beneath it.
+ * AI Visibility Performance — Figma node 199711:1311. A headline donut + a narrative
+ * summary, then each of the five GEO signals as a heading with its own priority-tagged
+ * suggestions directly beneath it.
  */
 export function AiVisibilityBox({ score, summary, signals, className }: AiVisibilityBoxProps) {
   return (
@@ -28,7 +28,7 @@ export function AiVisibilityBox({ score, summary, signals, className }: AiVisibi
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h3 className="font-display text-2xl font-bold tracking-[-0.36px] text-text-strong-950">
-            AI Readability Performance
+            AI Visibility Performance
           </h3>
           <p className="text-base leading-6 tracking-[-0.176px] text-text-strong-950">{summary}</p>
         </div>

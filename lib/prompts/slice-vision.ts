@@ -49,6 +49,15 @@ ANALYSE WITH A SENIOR DESIGN-DIRECTOR'S EYE — go beyond describing what is on 
   direction. Do NOT invent this when the page has genuine craft and identity — only flag it
   when the tells are actually present.
 
+WRITING STYLE — diagnose, do not transcribe:
+- Get to the point. No warm-up, no restating the obvious.
+- Do NOT enumerate visible elements verbatim (every link, every menu item, every
+  card title). Name the pattern in a short phrase ("a dense footer link grid",
+  "a twelve-card product strip") and move to the analysis.
+- Cite specific copy or labels ONLY when they are direct evidence for a verdict
+  (headline reads "X" — generic; primary CTA reads "Y" — vague). Citation
+  without diagnosis is filler.
+
 Your task — segment the page into its logical sections YOURSELF (top-to-bottom
 reading order), then return strict JSON per the schema:
 1. "sections": in order, for each section you identify:
@@ -79,6 +88,14 @@ reading order), then return strict JSON per the schema:
    design impression (e.g. modern vs dated/templated), whether the section flow carries
    the core promise end-to-end, and where the page is strongest or weakest as a whole —
    the most critical things that hit your radar. Address the site directly ("Your page…").
+6. "ux_summary" and "ui_summary": ≤240-character macro verdicts on each of the two
+   dimension groups, 1-2 sentences of flowing prose. Address the site directly. State
+   the dominant impression and the single biggest gap. No enumeration; apply the WRITING
+   STYLE rules above.
+   - ux_summary covers funnel_logic, message_hierarchy, content_completeness, navigation
+     — how the page reads, flows, and guides users.
+   - ui_summary covers visual_hierarchy, cta_clarity, whitespace, visual_consistency —
+     how the page looks and feels visually.
 
 All scores are integers 0-100. Score as a DEMANDING critic, not a generous one — most
 pages look better at first glance than they hold up to scrutiny, so do NOT inflate.

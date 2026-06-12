@@ -59,6 +59,8 @@ const section = (name: string) => ({
 });
 const part = (over: number, sectionNames: string[], findings: SliceAnalysisT['findings'] = [], recs: string[] = [], summary = ''): SliceAnalysisT => ({
   executive_summary: summary,
+  ux_summary: '',
+  ui_summary: '',
   overall_content_score: over,
   overall_uiux_score: over,
   dimensions: dims(over, recs),

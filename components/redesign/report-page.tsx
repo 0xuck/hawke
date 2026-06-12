@@ -21,8 +21,8 @@ type DimKey =
   | 'funnel_logic' | 'message_hierarchy' | 'content_completeness' | 'navigation'
   | 'visual_hierarchy' | 'cta_clarity' | 'whitespace' | 'visual_consistency';
 
-const UI_DIMS: DimKey[] = ['funnel_logic', 'message_hierarchy', 'content_completeness', 'navigation'];
-const UX_DIMS: DimKey[] = ['visual_hierarchy', 'cta_clarity', 'whitespace', 'visual_consistency'];
+const UX_DIMS: DimKey[] = ['funnel_logic', 'message_hierarchy', 'content_completeness', 'navigation'];
+const UI_DIMS: DimKey[] = ['visual_hierarchy', 'cta_clarity', 'whitespace', 'visual_consistency'];
 const DIM_LABEL: Record<DimKey, string> = {
   funnel_logic: 'Funnel Logic',
   message_hierarchy: 'Message Hierarchy',
@@ -35,29 +35,14 @@ const DIM_LABEL: Record<DimKey, string> = {
 };
 
 const avg = (ns: number[]) => (ns.length ? Math.round(ns.reduce((a, b) => a + b, 0) / ns.length) : 0);
-const truncate = (s: string, n = 230) =>
-  s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…';
 const cleanUrl = (u: string) => u.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
-const firstSentence = (s: string) => (s.match(/^[^.!?]*[.!?]?/)?.[0] ?? s).trim();
-
-/** A very short digest compiled from the group's suggestions: the top recommendation
- * of its two weakest dimensions, condensed to their first clause. */
-function groupSummary(report: ReportT, dims: DimKey[]): string {
-  const ordered = [...dims].sort((a, b) => report.dimensions[a].score - report.dimensions[b].score);
-  const recs = ordered
-    .map((k) => report.dimensions[k].recommendations[0])
-    .filter(Boolean)
-    .map((r) => truncate(firstSentence(r), 120))
-    .slice(0, 2);
-  return recs.length ? truncate(recs.join('; '), 230) : 'No priority suggestions for this group.';
-}
 
 const AI_SIGNALS: [keyof AiVisibilityT['signals'], string][] = [
-  ['structural_clarity', 'Structural Clarity'],
-  ['answerability', 'Answerability'],
-  ['factual_density', 'Factual Density'],
-  ['metadata_quality', 'Metadata Quality'],
-  ['entity_clarity', 'Entity Clarity'],
+  ['citation_readiness', 'Citation Readiness'],
+  ['answer_extractability', 'Answer Extractability'],
+  ['authoritativeness', 'Authoritativeness'],
+  ['crawler_surface', 'Crawler Surface'],
+  ['brand_entity_definition', 'Brand-Entity Definition'],
 ];
 
 function DimensionGrid({ report, dims }: { report: ReportT; dims: DimKey[] }) {
@@ -160,12 +145,12 @@ export function ReportPage({ report, onReset }: { report: ReportT; onReset?: () 
                 <OutputBox title="Top Findings" overall={overall} ux={uxScore} ui={uiScore} suggestions={findings} />
               )}
 
-              <Dropdown level="h2" score={uiScore} title="UX Analysis" description={groupSummary(report, UI_DIMS)}>
-                <DimensionGrid report={report} dims={UI_DIMS} />
+              <Dropdown level="h2" score={uxScore} title="UX Analysis" description={report.overall.ux_summary}>
+                <DimensionGrid report={report} dims={UX_DIMS} />
               </Dropdown>
 
-              <Dropdown level="h2" score={uxScore} title="UI Analysis" description={groupSummary(report, UX_DIMS)}>
-                <DimensionGrid report={report} dims={UX_DIMS} />
+              <Dropdown level="h2" score={uiScore} title="UI Analysis" description={report.overall.ui_summary}>
+                <DimensionGrid report={report} dims={UI_DIMS} />
               </Dropdown>
             </Dropdown>
 

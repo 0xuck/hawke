@@ -36,7 +36,7 @@ export function deriveOverall(content: ContentAnalysisT, uiux: UIUXAnalysisT) {
     .slice()
     .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority])
     .slice(0, 5);
-  return { general_score, content_score, uiux_score, summary: '', top_findings };
+  return { general_score, content_score, uiux_score, summary: '', ux_summary: '', ui_summary: '', top_findings };
 }
 
 export interface BuildReportInput {
@@ -108,6 +108,8 @@ export function buildReportFromSections(input: BuildReportFromSectionsInput): Re
       content_score,
       uiux_score,
       summary,
+      ux_summary: '',
+      ui_summary: '',
       top_findings,
     },
     dimensions: input.analysis.dimensions,
@@ -167,6 +169,8 @@ export function buildReportFromSlices(input: BuildReportFromSlicesInput): Report
       content_score,
       uiux_score,
       summary,
+      ux_summary: input.analysis.ux_summary,
+      ui_summary: input.analysis.ui_summary,
       top_findings,
     },
     dimensions: input.analysis.dimensions,

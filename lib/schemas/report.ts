@@ -123,6 +123,10 @@ export const SliceAnalysis = z.object({
   // that hit our radar — overall design impression, how the section flow carries the core
   // promise, and where the page is strong or weak as a whole. Not a list; flowing prose.
   executive_summary: z.string(),
+  // Macro 1-2 sentence verdicts on each dimension group (≤240 chars each). Render directly
+  // under the "UX Analysis" / "UI Analysis" headers; replaces a frontend-derived digest.
+  ux_summary: z.string().default(''),
+  ui_summary: z.string().default(''),
   overall_content_score: z.number().int().min(0).max(100),
   overall_uiux_score: z.number().int().min(0).max(100),
   dimensions: Dimensions,
@@ -156,11 +160,11 @@ export const AiVisibility = z.object({
   ai_visibility_score: z.number().int().min(0).max(100),
   summary: z.string(),
   signals: z.object({
-    structural_clarity: AiSignal,
-    answerability: AiSignal,
-    factual_density: AiSignal,
-    metadata_quality: AiSignal,
-    entity_clarity: AiSignal,
+    citation_readiness: AiSignal,
+    answer_extractability: AiSignal,
+    authoritativeness: AiSignal,
+    crawler_surface: AiSignal,
+    brand_entity_definition: AiSignal,
   }),
 });
 
@@ -183,6 +187,10 @@ export const Report = z.object({
     // Executive summary shown above Top Findings. Empty on fallback paths that don't
     // produce one (e.g. the DOM-sections / low-structure fallback).
     summary: z.string().default(''),
+    // Macro per-group summaries rendered under the UX Analysis / UI Analysis headers.
+    // Empty on fallback paths (slice-vision only).
+    ux_summary: z.string().default(''),
+    ui_summary: z.string().default(''),
     top_findings: z.array(Finding),
   }),
   dimensions: Dimensions,

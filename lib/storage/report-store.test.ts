@@ -30,7 +30,7 @@ const FIXTURE: ReportT = {
     palette: { colors: [], count: 0 },
     buttons: { variants: 1, styles: [] },
   },
-  overall: { general_score: 50, content_score: 50, uiux_score: 50, summary: '', top_findings: [] },
+  overall: { general_score: 50, content_score: 50, uiux_score: 50, summary: '', ux_summary: '', ui_summary: '', top_findings: [] },
   dimensions: {
     funnel_logic: SCORED_ITEM,
     message_hierarchy: SCORED_ITEM,
