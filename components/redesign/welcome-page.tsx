@@ -86,8 +86,8 @@ export function WelcomePage({ onSubmit, onLogoClick }: { onSubmit?: (url: string
           {/* Text */}
           <div className={cn(panel, 'flex flex-1 flex-col justify-center gap-5 p-8 lg:px-8 lg:py-6')}>
             <h1 className="font-display text-3xl font-bold leading-[1.1] tracking-[-0.75px] sm:text-4xl lg:text-[50px]">
-              Know exactly<br />
-              why a landing page<br />
+              Learn exactly<br />
+              why your landing page<br />
               <span className="text-brand-base">isn&apos;t converting</span>
             </h1>
             <p className="max-w-xl text-base leading-6 tracking-[-0.176px] text-text-sub-600">
